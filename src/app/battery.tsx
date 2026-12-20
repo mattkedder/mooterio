@@ -1,0 +1,83 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { isBatteryOptimized, openBatterySettings, SAMSUNG_STEPS } from '../battery/battery';
+import { getActiveRide } from '../db/rides';
+import { startRide } from '../recording/rideService';
+import { Body, Button, Card, Icon, Title } from '../ui/components';
+import { colors, space, themed } from '../ui/theme';
+import { showDialog } from '../ui/Dialog';
+
+export default function BatteryScreen() {
+  const s = useS();
+  const [optimized, setOptimized] = useState<boolean | null>(null);
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromSettings = from === 'settings';
+
+  // Re-check when the screen opens and whenever the user returns from Settings.
+  useFocusEffect(
+    useCallback(() => {
+      const check = () => isBatteryOptimized().then(setOptimized);
+      check();
+      const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+      return () => sub.remove();
+    }, [])
+  );
+
+  const start = async () => {
+    try {
+      if (!getActiveRide()) await startRide();
+      router.replace('/ride');
+    } catch (e) {
+      showDialog('Could not start recording', String(e));
+    }
+  };
+
+  const fixed = optimized === false;
+
+  return (
+    <SafeAreaView style={s.root}>
+      <ScrollView contentContainerStyle={s.scroll}>
+        <Icon name={fixed ? 'battery-full' : 'battery-alert'} size={48} color={fixed ? colors.primary : colors.warning} />
+        <Title>{fixed ? 'All set' : 'Turn off battery saving'}</Title>
+        {fixed ? (
+          <Body>Rides keep recording with the screen off.</Body>
+        ) : (
+          <>
+            <Body>Otherwise Android may stop your ride when the screen is off.</Body>
+            <Card>
+              {SAMSUNG_STEPS.map((step, i) => (
+                <View key={i} style={s.step}>
+                  <Text style={s.stepNum}>{i + 1}</Text>
+                  <Body style={{ flex: 1 }}>{step}</Body>
+                </View>
+              ))}
+            </Card>
+            <Button label="Open battery settings" icon="open-in-new" variant="secondary" onPress={openBatterySettings} />
+          </>
+        )}
+      </ScrollView>
+      <View style={s.footer}>
+        {fromSettings ? (
+          <Button label="Done" icon="check" size="large" onPress={() => router.back()} />
+        ) : (
+          <>
+            <Button label={fixed ? 'Start ride' : 'Start anyway'} icon="play-arrow" size="large" onPress={start} />
+            <Button label="Not now" variant="secondary" onPress={() => router.back()} />
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const useS = themed(() =>
+  StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  scroll: { padding: space.l, gap: space.l, paddingTop: space.xl },
+  step: { flexDirection: 'row', gap: space.m },
+  stepNum: { color: colors.primary, fontSize: 17, fontWeight: '800', width: 18 },
+  footer: { padding: space.l, gap: space.m },
+})
+);

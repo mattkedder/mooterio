@@ -1,0 +1,90 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { parseGpx } from '../../route/route';
+import { getActiveRouteId, listRoutes, saveRoute, type SavedRoute } from '../../route/routes';
+import { useUnits } from '../../settings/store';
+import { Icon, ListGroup, ListItem, SectionLabel, Title } from '../../ui/components';
+import { distanceUnit, distanceValue } from '../../ui/format';
+import { colors, space, themed } from '../../ui/theme';
+import { showDialog } from '../../ui/Dialog';
+
+export default function Routes() {
+  const s = useS();
+  const [routes, setRoutes] = useState<SavedRoute[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [units] = useUnits();
+
+  useFocusEffect(
+    useCallback(() => {
+      setRoutes(listRoutes());
+      setActiveId(getActiveRouteId());
+    }, [])
+  );
+
+  const onImport = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets[0]) return;
+      const asset = res.assets[0];
+      const { name, points } = parseGpx(await new File(asset.uri).text());
+      if (points.length < 2) {
+        showDialog('No route in this file', 'Choose a GPX file with a track or route.');
+        return;
+      }
+      const fallback = asset.name.replace(/\.gpx$/i, '');
+      const id = saveRoute(name || fallback, 'gpx', points);
+      router.push(`/route/${id}`);
+    } catch (e) {
+      showDialog('Could not import GPX', String(e));
+    }
+  };
+
+  return (
+    <SafeAreaView style={s.root} edges={['top']}>
+      <ScrollView contentContainerStyle={s.scroll}>
+        <Title>Routes</Title>
+
+        <ListGroup>
+          <ListItem icon="map-pin" label="Plan a route" onPress={() => router.push('/route/plan')} />
+          <ListItem icon="file-up" label="Import GPX" onPress={onImport} />
+        </ListGroup>
+
+        {routes.length ? (
+          <>
+            <SectionLabel>Saved</SectionLabel>
+            <ListGroup>
+              {routes.map((r) => (
+                <ListItem
+                  key={r.id}
+                  icon={r.id === activeId ? 'navigation' : 'route'}
+                  label={r.name}
+                  value={`${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`}
+                  valueTone={r.id === activeId ? 'good' : undefined}
+                  onPress={() => router.push(`/route/${r.id}`)}
+                />
+              ))}
+            </ListGroup>
+          </>
+        ) : (
+          <View style={s.empty}>
+            <Icon name="route" size={40} color={colors.text2} />
+            <Text style={s.emptyText}>No routes yet</Text>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const useS = themed(() =>
+  StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  scroll: { padding: space.l, gap: space.l },
+  empty: { alignItems: 'center', gap: space.s, paddingVertical: space.xl * 2 },
+  emptyText: { color: colors.text2, fontSize: 16, fontWeight: '600' },
+})
+);

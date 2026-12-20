@@ -1,0 +1,286 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { listSavedRides, type Ride } from '../../db/rides';
+import { dailyBars, thisAndLastWeek, totals, weeklyBars } from '../../metrics/stats';
+import { getGoalM, getWeightKg, useUnits } from '../../settings/store';
+import { consistency, counts, goalProgress, RECORD_LABEL, records, type RecordKind } from '../../metrics/progress';
+import { rideNumbers } from '../../metrics/rideNumbers';
+import { GoalCard } from '../../ui/GoalCard';
+import { BarChart, type ChartBar } from '../../ui/BarChart';
+import { Icon, ListGroup, ListItem, SectionLabel, Stat, Title } from '../../ui/components';
+import { distanceUnit, distanceValue, duration, rideDate, speedUnit, speedValue, elevationUnit, elevationValue } from '../../ui/format';
+import { colors, radius, space, themed } from '../../ui/theme';
+
+type Mode = 'week' | 'weeks';
+const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const kcalText = (kcal: number) => `${Math.round(kcal).toLocaleString()} kcal`;
+
+export default function Stats() {
+  const s = useS();
+  const [rides, setRides] = useState<Ride[]>([]);
+  const [weightKg, setWeightKg] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [mode, setMode] = useState<Mode>('week');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [units] = useUnits();
+  const [goalM, setGoal] = useState<number | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      setRides(listSavedRides());
+      setWeightKg(getWeightKg());
+      setGoal(getGoalM());
+      setNow(Date.now());
+    }, [])
+  );
+
+  // Stats use real rides only (1 km+), with GPS-cleaned climb and max speed.
+  const nums = useMemo(() => counts(rides).map(rideNumbers), [rides]);
+  const week = useMemo(() => thisAndLastWeek(nums, now, weightKg), [nums, now, weightKg]);
+  const all = useMemo(() => totals(nums, weightKg), [nums, weightKg]);
+  const cons = useMemo(() => consistency(nums, now), [nums, now]);
+  const recs = useMemo(() => records(nums).best, [nums]);
+  const goal = useMemo(() => goalProgress(nums, goalM, now), [nums, goalM, now]);
+  const recordValue = (k: RecordKind, v: number) =>
+    k === 'distance'
+      ? `${distanceValue(v, units)} ${distanceUnit(units)}`
+      : k === 'time'
+        ? duration(v)
+        : k === 'climb'
+          ? `${elevationValue(v, units)} ${elevationUnit(units)}`
+          : `${speedValue(v, units)} ${speedUnit(units)}`;
+
+  const bars: ChartBar[] = useMemo(() => {
+    if (mode === 'week') {
+      return dailyBars(nums, now).map((b, i) => ({
+        label: DAY_LABELS[i],
+        a11y: DAY_NAMES[i],
+        value: b.distanceM,
+        current: b.current,
+      }));
+    }
+    return weeklyBars(nums, now, 8).map((b) => {
+      const date = new Date(b.from).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      return { label: b.current ? 'Now' : date, a11y: `Week of ${date}`, value: b.distanceM, current: b.current };
+    });
+  }, [mode, nums, now]);
+
+  const currentIndex = bars.findIndex((b) => b.current);
+  const sel = selected ?? currentIndex;
+  const fmtDist = (m: number) => (m > 0 ? distanceValue(m, units) : '0');
+
+  const change =
+    week.previous.distanceM > 0
+      ? Math.round(((week.current.distanceM - week.previous.distanceM) / week.previous.distanceM) * 100)
+      : null;
+
+  const avgSpeed = week.current.movingMs > 0 ? week.current.distanceM / (week.current.movingMs / 1000) : null;
+
+  const header = (
+    <View style={s.dash}>
+      <Title>Stats</Title>
+
+      {/* This week + chart */}
+      <View style={s.card}>
+        <View style={s.cardTop}>
+          <Text style={s.cardLabel}>THIS WEEK</Text>
+          <View style={s.toggle} accessibilityRole="tablist">
+            {(['week', 'weeks'] as Mode[]).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  setMode(m);
+                  setSelected(null);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === m }}
+                style={[s.toggleItem, mode === m && s.toggleOn]}
+              >
+                <Text style={[s.toggleText, mode === m && { color: colors.onPrimary }]}>{m === 'week' ? '7 days' : '8 weeks'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={s.bigRow}>
+          <Text style={s.big}>
+            {distanceValue(week.current.distanceM, units)}
+            <Text style={s.bigUnit}> {distanceUnit(units)}</Text>
+          </Text>
+          {change !== null ? (
+            <View style={s.change} accessible accessibilityLabel={`${change}% versus last week`}>
+              <Icon
+                name={change >= 0 ? 'trending-up' : 'trending-down'}
+                size={18}
+                color={change >= 0 ? colors.primary : colors.warning}
+              />
+              <Text style={[s.changeText, { color: change >= 0 ? colors.primary : colors.warning }]}>
+                {change >= 0 ? '+' : ''}
+                {change}%
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <BarChart bars={bars} selected={sel} onSelect={setSelected} format={fmtDist} />
+      </View>
+
+      <GoalCard goal={goal} streak={cons.streak} units={units} onChange={setGoal} />
+
+      {/* Consistency */}
+      <SectionLabel>Consistency</SectionLabel>
+      <View style={s.card}>
+        <View style={s.statRow}>
+          <Stat label="STREAK" value={String(cons.streak)} unit={cons.streak === 1 ? 'week' : 'weeks'} />
+          <Stat label="BEST STREAK" value={String(cons.bestStreak)} unit={cons.bestStreak === 1 ? 'week' : 'weeks'} />
+          <Stat label="LAST 8 WEEKS" value={`${cons.activeWeeks}/8`} unit="active" />
+        </View>
+      </View>
+
+      {/* Personal records */}
+      <SectionLabel>Personal records</SectionLabel>
+      <ListGroup>
+        {(['distance', 'time', 'climb', 'speed'] as RecordKind[]).map((k) => {
+          const b = recs[k];
+          return (
+            <ListItem
+              key={k}
+              icon="trophy"
+              label={RECORD_LABEL[k]}
+              value={b ? recordValue(k, b.value) : '—'}
+              onPress={b ? () => router.push(`/summary/${b.rideId}`) : undefined}
+            />
+          );
+        })}
+      </ListGroup>
+
+      {/* Health */}
+      <SectionLabel>Health · this week</SectionLabel>
+      <ListGroup>
+        <ListItem
+          icon="local-fire-department"
+          label="Calories"
+          value={week.current.kcal !== null ? `≈ ${kcalText(week.current.kcal)}` : 'Set weight'}
+          valueTone={week.current.kcal === null ? 'good' : undefined}
+          onPress={week.current.kcal === null ? () => router.push('/weight') : undefined}
+        />
+        <ListItem icon="timer" label="Active time" value={duration(week.current.movingMs)} />
+        <ListItem icon="directions-bike" label="Rides" value={String(week.current.rides)} />
+        <ListItem icon="speed" label="Avg speed" value={`${speedValue(avgSpeed, units)} ${speedUnit(units)}`} />
+      </ListGroup>
+
+      {/* All time */}
+      <SectionLabel>All time</SectionLabel>
+      <View style={s.card}>
+        <View style={s.statRow}>
+          <Stat label="DISTANCE" value={distanceValue(all.distanceM, units)} unit={distanceUnit(units)} />
+          <Stat label="RIDES" value={String(all.rides)} />
+          <Stat label="TIME" value={duration(all.movingMs)} />
+        </View>
+        <View style={s.statRow}>
+          <Stat label="LONGEST" value={distanceValue(all.longestM, units)} unit={distanceUnit(units)} />
+          <Stat label="TOP SPEED" value={speedValue(all.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+          <Stat label="CALORIES" value={all.kcal !== null ? Math.round(all.kcal).toLocaleString() : '—'} unit="kcal" />
+        </View>
+      </View>
+
+      <SectionLabel>Rides</SectionLabel>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={s.root} edges={['top']}>
+      {rides.length === 0 ? (
+        <View style={s.emptyWrap}>
+          <View style={s.dash}>
+            <Title>Stats</Title>
+          </View>
+          <View style={s.empty}>
+            <Icon name="directions-bike" size={48} color={colors.text2} />
+            <Text style={s.emptyTitle}>No rides yet</Text>
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={rides}
+          keyExtractor={(r) => String(r.id)}
+          ListHeaderComponent={header}
+          contentContainerStyle={s.list}
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [s.item, pressed && { opacity: 0.7 }]}
+              onPress={() => router.push(`/summary/${item.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}, ${distanceValue(item.distanceM, units)} ${distanceUnit(units)}`}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={s.itemTitle} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={s.itemDate}>{rideDate(item.startedAt)}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={s.itemDistance}>
+                  {distanceValue(item.distanceM, units)} <Text style={s.itemUnit}>{distanceUnit(units)}</Text>
+                </Text>
+                <Text style={s.itemDate}>{duration(item.movingMs)}</Text>
+              </View>
+              {item.gapCount > 0 ? <Icon name="gps-off" size={18} color={colors.warning} /> : null}
+              <Icon name="chevron-right" color={colors.text2} />
+            </Pressable>
+          )}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const useS = themed(() =>
+  StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  dash: { gap: space.m, paddingBottom: space.xs },
+  list: { padding: space.l, gap: space.s, paddingBottom: space.xl * 2 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.m,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.l,
+    gap: space.m,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardLabel: { color: colors.text2, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
+  toggle: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 999, padding: 3 },
+  toggleItem: { paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999 },
+  toggleOn: { backgroundColor: colors.primary },
+  toggleText: { color: colors.text2, fontSize: 13, fontWeight: '700' },
+  bigRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  big: { color: colors.text, fontSize: 44, fontWeight: '900', fontStyle: 'italic' },
+  bigUnit: { fontSize: 20, fontStyle: 'normal', fontWeight: '700' },
+  change: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 10 },
+  changeText: { fontSize: 15, fontWeight: '800' },
+  statRow: { flexDirection: 'row', gap: space.m },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    backgroundColor: colors.surface,
+    borderRadius: radius.m,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.l,
+    minHeight: 72,
+  },
+  itemTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  itemDate: { color: colors.text2, fontSize: 13 },
+  itemDistance: { color: colors.text, fontSize: 20, fontWeight: '800', fontStyle: 'italic' },
+  itemUnit: { fontSize: 13, fontStyle: 'normal' },
+  emptyWrap: { flex: 1, padding: space.l },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.m, padding: space.xl },
+  emptyTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
+})
+);

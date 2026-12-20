@@ -1,8 +1,4 @@
-import { registerRootComponent } from 'expo';
-
-import App from './App';
-
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
+// The ride location task must be defined before anything else loads, so
+// Android can run it headless (screen off, UI closed) with only this entry.
+import './src/recording/task';
+import 'expo-router/entry';

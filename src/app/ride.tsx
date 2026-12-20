@@ -1,0 +1,423 @@
+import { useBatteryLevel } from 'expo-battery';
+import * as Haptics from 'expo-haptics';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { RideMap } from '../map/RideMap';
+import { useTrack } from '../map/useTrack';
+import { ARRIVED_M, NavBanner } from '../route/NavBanner';
+import { isOffRoute, navigate, type NavState } from '../route/route';
+import { loadRoute, useActiveRouteId } from '../route/routes';
+import { Wordmark } from '../ui/Brand';
+import { averageSpeedMps } from '../metrics/engine';
+import { finishRide, pauseRide, resumeRide } from '../recording/rideService';
+import { useUnits } from '../settings/store';
+import { Button, Icon, Metric, SquareButton, Stat, StatusPill, type Tone } from '../ui/components';
+import { distanceUnit, distanceValue, duration, gpsQuality, speedUnit, speedValue, type GpsQuality } from '../ui/format';
+import { colors, space, themed } from '../ui/theme';
+import { useActiveRide } from '../ui/useActiveRide';
+import { showDialog } from '../ui/Dialog';
+import { addSpot } from '../explore/store';
+
+const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', fair: 'warning', weak: 'error' };
+
+export default function RideScreen() {
+  const s = useS();
+  // Default from the plan: screen stays on while the ride screen is open.
+  useKeepAwake('ride');
+  // Follow the phone's rotation while riding (handlebar mounts are often sideways).
+  useFocusEffect(
+    useCallback(() => {
+      ScreenOrientation.unlockAsync().catch(() => {});
+      return () => {
+        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+      };
+    }, [])
+  );
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+  const [units] = useUnits();
+  const battery = useBatteryLevel();
+  const { ride, serviceRunning, refresh } = useActiveRide(1000);
+  const [finishing, setFinishing] = useState(false);
+  const segments = useTrack(ride?.id, 5000);
+
+  // Route following: recomputed on every new GPS fix.
+  const [routeId, setRouteId] = useActiveRouteId();
+  const route = useMemo(() => (routeId ? loadRoute(routeId) : null), [routeId]);
+  const fix = ride?.metrics.last ?? null;
+  const [nav, setNav] = useState<{ ts: number; state: NavState | null; off: boolean }>({ ts: 0, state: null, off: false });
+  if (route && fix && fix.ts !== nav.ts) {
+    const state = navigate(route, fix, nav.state?.alongM ?? null);
+    setNav({ ts: fix.ts, state, off: isOffRoute(state.offM, nav.off) });
+  }
+  const navOff = nav.off;
+  // Turn coming up (or arrival): one buzz per instruction.
+  const turnSoon = nav.state?.next && nav.state.toNextM <= (nav.state.next.kind === 'arrive' ? ARRIVED_M : 40) ? nav.state.next.atM : null;
+  useEffect(() => {
+    if (navOff) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+  }, [navOff]);
+  useEffect(() => {
+    if (turnSoon !== null) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+  }, [turnSoon]);
+  const [locked, setLocked] = useState(false);
+  const [mapFull, setMapFull] = useState(false);
+  const [unlockHint, setUnlockHint] = useState(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Android back: leave the ride screen (the ride keeps recording). Blocked while locked.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!locked) router.navigate('/');
+      return true;
+    });
+    return () => sub.remove();
+  }, [locked]);
+
+  useEffect(() => () => {
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+  }, []);
+
+  // No active ride (finished elsewhere, or opened by mistake): leave, but only if
+  // this screen is the one on top, so a stale copy cannot cover the summary.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!ride && !finishing && navigation.isFocused()) router.replace('/');
+  }, [ride, finishing, navigation]);
+
+  const [pinned, setPinned] = useState<string | null>(null);
+  if (!ride) return <View style={s.root} />;
+
+  const m = ride.metrics;
+  const paused = ride.state === 'PAUSED';
+  const interrupted = serviceRunning === false;
+  const quality = gpsQuality(m.lastAccuracyM);
+  const batteryPct = battery >= 0 ? Math.round(battery * 100) : null;
+
+  const onPin = () => {
+    if (!ride || !fix) {
+      showDialog('No GPS position yet', 'Wait until GPS has a fix, then pin the spot again.');
+      return;
+    }
+    const id = addSpot(fix.lat, fix.lon, ride.id);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setPinned(`Spot ${id} pinned`);
+    setTimeout(() => setPinned(null), 2500);
+  };
+  const pinButton = locked ? null : <SquareButton key="pin" icon="map-pin" label="Pin this spot" color={colors.primary} onPress={onPin} />;
+
+  const onPause = () => {
+    pauseRide();
+    refresh();
+  };
+  const onResume = async () => {
+    try {
+      await resumeRide();
+    } catch (e) {
+      showDialog('Could not resume recording', String(e));
+    }
+    refresh();
+  };
+  const onFinish = () =>
+    showDialog('Finish ride?', undefined, [
+      { text: 'Keep riding', style: 'cancel' },
+      {
+        text: 'Finish',
+        style: 'destructive',
+        onPress: async () => {
+          setFinishing(true);
+          const id = await finishRide();
+          setRouteId(null); // the route was for this ride
+          if (id) router.replace(`/summary/${id}`);
+          else router.replace('/');
+        },
+      },
+    ]);
+  // Unlock by holding the lock button (own timer: reliable while the screen re-renders every second).
+  const startHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(() => {
+      holdTimer.current = null;
+      setUnlockHint(false);
+      setLocked(false);
+    }, 800);
+  };
+  const endHold = () => {
+    if (!holdTimer.current) return; // already unlocked
+    clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    showUnlockHint();
+  };
+  const showUnlockHint = () => {
+    setUnlockHint(true);
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => setUnlockHint(false), 2000);
+  };
+
+  const statusIcons = (
+    <View style={s.statusRight}>
+      <StatusPill tone={GPS_TONE[quality]} text="GPS" accessibilityLabel={`GPS ${quality}`} />
+      <View style={s.battery} accessible accessibilityLabel={`Battery ${batteryPct ?? 'unknown'} percent`}>
+        <Icon name="battery-std" size={18} color={colors.primary} />
+        <Text style={s.statusText}>{batteryPct !== null ? `${batteryPct}%` : '—'}</Text>
+      </View>
+    </View>
+  );
+  const bannerView =
+    paused || interrupted ? (
+      <View style={[s.banner, interrupted && { backgroundColor: colors.error }]}>
+        <Icon name={interrupted ? 'error-outline' : 'pause'} size={20} color={colors.onPrimary} />
+        <Text style={s.bannerText}>{interrupted ? 'STOPPED' : 'PAUSED'}</Text>
+      </View>
+    ) : null;
+  const navView = route ? <NavBanner nav={nav.state} off={nav.off} units={units} /> : null;
+  const speedView = (
+    <View style={[s.speedBox, landscape && s.speedBoxLand]} accessible accessibilityLabel={`Speed ${speedValue(m.currentSpeedMps, units)} ${speedUnit(units)}`}>
+      <Text style={[s.speed, route && s.speedSmall, landscape && s.speedLand]} numberOfLines={1} adjustsFontSizeToFit>
+        {paused ? '0.0' : speedValue(m.currentSpeedMps, units)}
+      </Text>
+      <Text style={s.speedUnit}>{speedUnit(units)}</Text>
+    </View>
+  );
+  const metricsView = (
+    <View style={s.grid}>
+      <Metric label="DISTANCE" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
+      <Metric label="RIDE TIME" value={duration(ride.movingMs)} />
+      <Metric label="AVG SPEED" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+      <Metric label="MAX SPEED" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+    </View>
+  );
+  const mapView = (
+    <View style={mapFull ? s.mapFull : landscape ? s.mapLand : s.map}>
+      <RideMap segments={segments} route={route?.points} mode="live" style={s.mapFill} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={mapFull ? 'Make map small' : 'Show map full screen'}
+        onPress={() => setMapFull((v) => !v)}
+        hitSlop={8}
+        style={({ pressed }) => [s.mapToggle, pressed && { opacity: 0.6 }]}
+      >
+        <Icon name={mapFull ? 'minimize' : 'maximize'} size={24} color={colors.text} />
+      </Pressable>
+    </View>
+  );
+  // While locked, swallow every touch on the views before it. The buttons are rendered
+  // after this, so they stay on top and the lock button keeps receiving touches.
+  const lockOverlay = locked ? <Pressable style={s.lockOverlay} onPress={showUnlockHint} accessible={false} /> : null;
+  const lockButton = locked ? (
+    <SquareButton
+      key="locked"
+      icon="lock"
+      label="Screen locked. Press and hold to unlock"
+      color={colors.primary}
+      onPressIn={startHold}
+      onPressOut={endHold}
+    />
+  ) : !paused && !interrupted ? (
+    // Separate key: the finger that just unlocked must not "tap" this new button on release.
+    <SquareButton key="unlocked" icon="lock-open" label="Lock screen" onPress={() => setLocked(true)} />
+  ) : null;
+  // Landscape: icon-only buttons stacked in a side column.
+  const actionButtons = (
+    <>
+      {locked ? null : paused || interrupted ? (
+        <>
+          <SquareButton icon="play-arrow" label="Resume" color={colors.primary} onPress={onResume} />
+          <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
+        </>
+      ) : (
+        <SquareButton icon="pause" label="Pause" color={colors.primary} onPress={onPause} />
+      )}
+      {pinButton}
+      {lockButton}
+      {locked && unlockHint ? <Text style={s.landHint}>Hold</Text> : null}
+    </>
+  );
+
+  return (
+    <SafeAreaView style={s.root}>
+      {landscape || mapFull ? null : (
+        <>
+          <View style={s.status}>
+            <Wordmark size={26} />
+            {statusIcons}
+          </View>
+          {bannerView}
+        </>
+      )}
+
+      {mapFull ? (
+        <View style={s.fullWrap}>
+          {mapView}
+          {/* Floating info over the map */}
+          <View style={s.fullTop} pointerEvents="box-none">
+            {navView ? <View style={s.fullNav}>{navView}</View> : null}
+            <View style={s.fullInfo} pointerEvents="none">
+              <View style={s.fullSpeedRow}>
+                <Text style={s.fullSpeed}>{paused ? '0.0' : speedValue(m.currentSpeedMps, units)}</Text>
+                <Text style={s.fullUnit}>{speedUnit(units)}</Text>
+              </View>
+              <Text style={s.fullSub}>
+                {distanceValue(ride.distanceM, units)} {distanceUnit(units)} · {duration(ride.movingMs)}
+              </Text>
+              {paused || interrupted ? <Text style={[s.fullSub, { color: colors.warning }]}>{interrupted ? 'STOPPED' : 'PAUSED'}</Text> : null}
+            </View>
+          </View>
+          {lockOverlay}
+          <View style={[s.fullActions, landscape && s.fullActionsLand]}>{actionButtons}</View>
+        </View>
+      ) : landscape ? (
+        <View style={s.landRow}>
+          <View style={s.landInfo}>
+            {statusIcons}
+            {bannerView}
+            {speedView}
+            <View style={s.landStats}>
+              <View style={s.landStatRow}>
+                <Stat label="DISTANCE" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
+                <Stat label="RIDE TIME" value={duration(ride.movingMs)} />
+              </View>
+              <View style={s.landStatRow}>
+                <Stat label="AVG SPEED" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+                <Stat label="MAX SPEED" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+              </View>
+            </View>
+          </View>
+          <View style={s.landMapCol}>
+            {navView}
+            {mapView}
+          </View>
+          {lockOverlay}
+          <View style={s.landActions}>{actionButtons}</View>
+        </View>
+      ) : (
+        <>
+          {navView}
+          {speedView}
+          <Text style={s.speedLabel}>CURRENT SPEED</Text>
+          {metricsView}
+          {mapView}
+          {lockOverlay}
+          <View style={s.actions}>
+            {locked ? (
+              <View style={s.lockedHint}>
+                <Text style={s.lockedText}>{unlockHint ? 'Hold the lock to unlock' : 'Screen locked'}</Text>
+              </View>
+            ) : paused || interrupted ? (
+              <>
+                <Button label="Resume" icon="play-arrow" size="large" onPress={onResume} style={{ flex: 1 }} />
+                <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
+              </>
+            ) : (
+              <Button label="Pause" icon="pause" size="large" onPress={onPause} style={{ flex: 1 }} />
+            )}
+            {pinButton}
+            {lockButton}
+          </View>
+        </>
+      )}
+      {pinned ? (
+        <View style={s.toast} pointerEvents="none" accessibilityLiveRegion="polite">
+          <Icon name="map-pin" size={20} color={colors.onPrimary} />
+          <Text style={s.toastText}>{pinned}</Text>
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+const useS = themed(() =>
+  StyleSheet.create({
+    toast: {
+      position: 'absolute',
+      top: 56,
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 24,
+    },
+    toastText: { color: colors.onPrimary, fontSize: 17, fontWeight: '800' },
+  root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.l },
+  status: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.m },
+  statusRight: { flexDirection: 'row', alignItems: 'center', gap: space.l },
+  battery: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  statusText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  banner: {
+    backgroundColor: colors.warning,
+    borderRadius: 8,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  bannerText: { color: colors.onPrimary, fontWeight: '800', letterSpacing: 1 },
+  speedBox: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', marginTop: space.m },
+  speed: {
+    color: colors.text,
+    fontSize: 120,
+    lineHeight: 130,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  speedSmall: { fontSize: 84, lineHeight: 92 },
+  speedUnit: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 22, marginLeft: 8 },
+  speedLabel: { color: colors.text2, textAlign: 'center', fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.l },
+  map: { flex: 1, minHeight: 120, marginTop: space.m },
+  mapFill: { flex: 1 },
+  mapToggle: {
+    position: 'absolute',
+    top: space.s,
+    right: space.s,
+    backgroundColor: colors.surface + 'E6',
+    borderRadius: 10,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  fullWrap: { flex: 1, paddingVertical: space.s },
+  mapFull: { flex: 1 },
+  fullTop: { position: 'absolute', top: space.s, left: 0, right: 56, padding: space.s, gap: space.s, alignItems: 'flex-start' },
+  fullNav: { alignSelf: 'stretch' },
+  fullInfo: {
+    backgroundColor: colors.surface + 'E6',
+    borderRadius: 14,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  fullSpeedRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  fullSpeed: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'] },
+  fullUnit: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 10 },
+  fullSub: { color: colors.text2, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  fullActions: { position: 'absolute', right: space.s, bottom: space.l + space.s, flexDirection: 'row', gap: space.m, alignItems: 'center' },
+  fullActionsLand: { flexDirection: 'column', top: 0, bottom: 0, justifyContent: 'center' },
+  landRow: { flex: 1, flexDirection: 'row', gap: space.m, paddingVertical: space.s },
+  landInfo: { width: '40%', gap: space.s, paddingTop: space.s },
+  landStats: { gap: space.m },
+  landStatRow: { flexDirection: 'row', gap: space.m },
+  speedBoxLand: { marginTop: 0, justifyContent: 'flex-start' },
+  speedLand: { fontSize: 80, lineHeight: 88 },
+  landMapCol: { flex: 1, gap: space.s },
+  mapLand: { flex: 1 },
+  landActions: { justifyContent: 'center', alignItems: 'center', gap: space.m },
+  landHint: { color: colors.text2, fontSize: 12, fontWeight: '700' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.l },
+  lockedHint: { flex: 1, alignItems: 'center' },
+  lockedText: { color: colors.text2, fontSize: 16, fontWeight: '700' },
+  lockOverlay: { ...StyleSheet.absoluteFill },
+})
+);

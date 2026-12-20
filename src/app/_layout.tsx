@@ -1,0 +1,78 @@
+import { Stack } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Appearance } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import '../db/database';
+import { Intro } from '../ui/Brand';
+import { DialogHost } from '../ui/Dialog';
+import {
+  applyTheme,
+  colors,
+  getThemePref,
+  resolveTheme,
+  saveThemePref,
+  ThemeContext,
+  type ThemePref,
+  type ThemeState,
+} from '../ui/theme';
+
+// Keep the native splash until the first frame, then hand over to the animated intro.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+// Portrait everywhere; the ride screen unlocks rotation while it is open.
+ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+
+export default function RootLayout() {
+  const [introDone, setIntroDone] = useState(false);
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  const finishIntro = useCallback(() => setIntroDone(true), []);
+
+  // Theme: saved preference, following the phone when set to automatic.
+  const [pref, setPrefState] = useState<ThemePref>(getThemePref);
+  const [scheme, setScheme] = useState(() => Appearance.getColorScheme());
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme }) => setScheme(colorScheme));
+    return () => sub.remove();
+  }, []);
+  const setPref = useCallback((p: ThemePref) => {
+    saveThemePref(p);
+    setPrefState(p);
+  }, []);
+  const theme = useMemo<ThemeState>(() => {
+    const name = resolveTheme(pref);
+    // `scheme` only matters for 'auto'; resolveTheme reads it from Appearance.
+    void scheme;
+    return { name, version: applyTheme(name), pref, setPref };
+  }, [pref, scheme, setPref]);
+
+  return (
+    <ThemeContext.Provider value={theme}>
+      <SafeAreaProvider>
+        <StatusBar style={theme.name === 'light' ? 'dark' : 'light'} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+            animation: 'fade',
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="ride" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="battery" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="weight" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="summary/[id]" />
+          <Stack.Screen name="route/plan" />
+          <Stack.Screen name="route/[id]" />
+          <Stack.Screen name="share/[id]" />
+          <Stack.Screen name="spot/[id]" />
+        </Stack>
+        <DialogHost />
+      {introDone ? null : <Intro onDone={finishIntro} />}
+      </SafeAreaProvider>
+    </ThemeContext.Provider>
+  );
+}
