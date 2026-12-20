@@ -69,6 +69,7 @@ export default function RootLayout() {
           <Stack.Screen name="route/[id]" />
           <Stack.Screen name="share/[id]" />
           <Stack.Screen name="spot/[id]" />
+          <Stack.Screen name="squares" />
         </Stack>
         <DialogHost />
       {introDone ? null : <Intro onDone={finishIntro} />}

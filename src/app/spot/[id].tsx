@@ -2,7 +2,6 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { zoneOf } from '../../explore/engine';
 import { CATEGORIES, deleteSpot, getSpot, updateSpot, type SpotCategory } from '../../explore/store';
 import { RideMap } from '../../map/RideMap';
 import { IconButton, ListGroup, ListItem, SectionLabel } from '../../ui/components';
@@ -20,7 +19,6 @@ export default function SpotDetail() {
   if (!spot) return <Redirect href="/explore" />;
 
   const save = (n = name, c = category) => updateSpot(spot.id, n, c);
-  const zone = zoneOf(spot);
   const here = { lat: spot.lat, lon: spot.lon };
 
   const onDelete = () =>
@@ -55,7 +53,6 @@ export default function SpotDetail() {
         <RideMap segments={[[here, here]]} mode="fit" style={s.map} />
         <Text style={s.meta}>
           Pinned {rideDate(spot.createdAt)}
-          {zone ? ` · ${zone.name}` : ''}
         </Text>
 
         <SectionLabel>Category</SectionLabel>

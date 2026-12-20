@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
 import { uploadViaWebsite } from '../../connect/upload';
-import { BADGES, ZONES } from '../../explore/engine';
+import { BADGES, TIERS } from '../../explore/engine';
 import { loadProgress } from '../../explore/store';
 import { counts, RECORD_LABEL, records } from '../../metrics/progress';
 import { rideNumbers } from '../../metrics/rideNumbers';
@@ -182,18 +182,25 @@ export default function Summary() {
           <Pressable style={s.xp} onPress={() => router.navigate('/explore')} accessibilityRole="button">
             <Text style={s.xpValue}>+{gain.xp} XP</Text>
             <View style={{ flex: 1, gap: 2 }}>
-              {gain.newZones.map((z) => (
-                <Text key={z} style={s.xpLine}>
-                  New zone: {ZONES.find((x) => x.code === z)?.name}
+              {gain.newTiles > 0 ? (
+                <Text style={s.xpLine}>
+                  {gain.newTiles} new squares
+                  {gain.newAreas ? ` · ${gain.newAreas} new ${gain.newAreas > 1 ? 'areas' : 'area'}` : ''}
+                  {gain.newRegions ? ` · ${gain.newRegions} new ${gain.newRegions > 1 ? 'regions' : 'region'}` : ''}
+                </Text>
+              ) : null}
+              {gain.square ? <Text style={s.xpLine}>Max square grew to {gain.square}×{gain.square}</Text> : null}
+              {gain.stops.map((st) => (
+                <Text key={st} style={[s.xpLine, s.xpBadge]}>
+                  Journey: reached {st}
                 </Text>
               ))}
-              {gain.newTiles > 0 ? <Text style={s.xpLine}>{gain.newTiles} new map squares</Text> : null}
               {gain.badges.map((b) => (
-                <Text key={b} style={[s.xpLine, s.xpBadge]}>
-                  Badge: {BADGES.find((x) => x.code === b)?.name}
+                <Text key={`${b.code}${b.tier}`} style={[s.xpLine, s.xpBadge]}>
+                  Badge: {BADGES.find((x) => x.code === b.code)?.name} · {TIERS[b.tier - 1]}
                 </Text>
               ))}
-              {!gain.newZones.length && !gain.newTiles && !gain.badges.length ? <Text style={s.xpLine}>Ride completed</Text> : null}
+              {!gain.newTiles && !gain.square && !gain.stops.length && !gain.badges.length ? <Text style={s.xpLine}>Ride completed</Text> : null}
             </View>
             <Icon name="chevron-right" color={colors.text2} />
           </Pressable>
