@@ -19,6 +19,12 @@ import {
   type ThemeState,
 } from '../ui/theme';
 
+// Demo build only: fill the app with sample rides for screenshots.
+if (process.env.EXPO_PUBLIC_DEMO === '1') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('../demo/seed').seedDemo();
+}
+
 // Keep the native splash until the first frame, then hand over to the animated intro.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 // Portrait everywhere; the ride screen unlocks rotation while it is open.

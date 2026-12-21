@@ -68,7 +68,7 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
           <Camera trackUserLocation="default" zoom={12} />
         )}
         <GeoJSONSource id="squares" data={squares}>
-          <Layer id="squares-fill" type="fill" paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.35 }} />
+          <Layer id="squares-fill" type="fill" paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.35, 'fill-antialias': false }} />
         </GeoJSONSource>
         <GeoJSONSource id="max-square" data={box}>
           <Layer id="max-square-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 3 }} />

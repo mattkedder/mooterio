@@ -38,7 +38,24 @@ describe('elevation', () => {
   it('returns null without altitude', () => {
     expect(elevationOf([pts([null, null, null])], 'gps')).toBeNull();
     expect(elevationOf([pts([1, 2, 30])], 'map')).toBeNull(); // ~44 m: too short
-    expect(elevationOf([pts([1, 2, 30, 31, 32, 33, 40])], 'map')?.summary.gainM).toBeGreaterThan(0);
+    // ~2 km steady ramp from 0 to 40 m
+    expect(elevationOf([pts(Array.from({ length: 90 }, (_, i) => i * 0.45))], 'map')?.summary.gainM).toBeGreaterThan(30);
+  });
+});
+
+describe('map (route) elevation', () => {
+  it('ignores 1 m steps and short bridge spikes on a flat route', () => {
+    // ~13 km flat at 30 m, wobbling 1-2 m, with an 8 m spike every ~1 km
+    const eles = Array.from({ length: 600 }, (_, i) => (i % 45 === 0 ? 38 : 30 + ((i * 7) % 3)));
+    expect(elevationOf([pts(eles)], 'map')!.summary.gainM).toBeLessThan(10);
+  });
+
+  it('keeps a planned flat loop near a realistic climb', () => {
+    const loops = require('../demo/loops.json') as { name: string; pts: [number, number, number][] }[];
+    const loop = loops.find((l) => l.name.startsWith('Tigaraksa'))!;
+    const gain = elevationOf([loop.pts.map(([lat, lon, ele]) => ({ lat, lon, ele }))], 'map')!.summary.gainM;
+    expect(gain).toBeGreaterThan(60);
+    expect(gain).toBeLessThan(250); // was 443 m before map heights were filtered
   });
 });
 

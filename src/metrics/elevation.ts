@@ -125,7 +125,12 @@ export function elevationOf(segments: AltPoint[][], kind: ElevationKind) {
   // Fewer than 2 heights or under 100 m covered: nothing worth showing.
   if (raw.length < 2 || raw[raw.length - 1].distM - raw[0].distM < 100) return null;
   // GPS: median first (kills short altitude glitches), then a moving average for the chart.
-  const profile = kind === 'gps' ? smooth(medianFilter(resample(raw, 10), 300), 60) : smooth(raw, 15);
-  const summary = summarize(profile, kind === 'gps' ? 5 : 2);
+  // Map heights (BRouter/SRTM) are coarse 1 m steps with bridge and tree spikes: filter them too,
+  // or every wobble counts as climb (a flat 60 km loop showed 443 m instead of ~140 m).
+  const profile =
+    kind === 'gps'
+      ? smooth(medianFilter(resample(raw, 10), 300), 60)
+      : smooth(medianFilter(resample(raw, 20), 200), 60);
+  const summary = summarize(profile, kind === 'gps' ? 5 : 4);
   return summary ? { summary, profile: downsample(profile) } : null;
 }
