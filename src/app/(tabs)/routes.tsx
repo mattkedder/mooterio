@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseGpx } from '../../route/route';
 import { getActiveRouteId, listRoutes, saveRoute, type SavedRoute } from '../../route/routes';
@@ -48,10 +48,30 @@ export default function Routes() {
       <ScrollView contentContainerStyle={s.scroll}>
         <Title>Routes</Title>
 
-        <ListGroup>
-          <ListItem icon="map-pin" label="Plan a route" onPress={() => router.push('/route/plan')} />
-          <ListItem icon="file-up" label="Import GPX" onPress={onImport} />
-        </ListGroup>
+        <View style={s.actions}>
+          <Pressable
+            style={({ pressed }) => [s.action, pressed && s.pressed]}
+            onPress={() => router.push('/route/plan')}
+            accessibilityRole="button"
+            accessibilityLabel="Plan a route"
+          >
+            <View style={[s.actionIcon, { backgroundColor: colors.fill }]}>
+              <Icon name="map-pin" size={24} color={colors.onFill} />
+            </View>
+            <Text style={s.actionText}>Plan a route</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [s.action, pressed && s.pressed]}
+            onPress={onImport}
+            accessibilityRole="button"
+            accessibilityLabel="Import GPX"
+          >
+            <View style={s.actionIcon}>
+              <Icon name="file-up" size={24} color={colors.onSoft} />
+            </View>
+            <Text style={s.actionText}>Import GPX</Text>
+          </Pressable>
+        </View>
 
         {routes.length ? (
           <>
@@ -62,7 +82,7 @@ export default function Routes() {
                   key={r.id}
                   icon={r.id === activeId ? 'navigation' : 'route'}
                   label={r.name}
-                  value={`${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`}
+                  value={`${r.id === activeId ? 'Following · ' : ''}${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`}
                   valueTone={r.id === activeId ? 'good' : undefined}
                   onPress={() => router.push(`/route/${r.id}`)}
                 />
@@ -83,7 +103,12 @@ export default function Routes() {
 const useS = themed(() =>
   StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: space.l, gap: space.l },
+  scroll: { padding: space.l, paddingTop: space.l + space.s, gap: space.l },
+  actions: { flexDirection: 'row', gap: space.m },
+  action: { flex: 1, backgroundColor: colors.surface, borderRadius: 16, padding: space.l, gap: space.m },
+  pressed: { opacity: 0.7 },
+  actionIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: colors.text, fontSize: 17, fontWeight: '800' },
   empty: { alignItems: 'center', gap: space.s, paddingVertical: space.xl * 2 },
   emptyText: { color: colors.text2, fontSize: 16, fontWeight: '600' },
 })

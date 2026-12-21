@@ -181,7 +181,7 @@ export default function Settings() {
 const useS = themed(() =>
   StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: space.l, gap: space.m, paddingBottom: space.xl * 2 },
+  scroll: { padding: space.l, paddingTop: space.l + space.s, gap: space.m, paddingBottom: space.xl * 2 },
   version: { color: colors.text2, textAlign: 'center', marginTop: space.xl, fontSize: 13 },
 })
 );

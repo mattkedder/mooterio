@@ -303,7 +303,9 @@ export function ListItem({
   onPress?: () => void;
 }) {
   const styles = useStyles();
-  const iconColor = tone ? toneColor(tone) : colors.primary;
+  // Icon on a small rounded tile: soft green, or a tint of the tone colour.
+  const iconColor = tone ? toneColor(tone) : colors.onSoft;
+  const tileColor = tone ? toneColor(tone) + '22' : colors.soft;
   const content = (
     <>
       {logo ? (
@@ -312,7 +314,9 @@ export function ListItem({
         </View>
       ) : (
         <>
-          <Icon name={icon} color={iconColor} />
+          <View style={[styles.itemIcon, { backgroundColor: tileColor }]}>
+            <Icon name={icon} size={20} color={iconColor} />
+          </View>
           <Text style={[styles.itemLabel, tone === 'error' && { color: colors.error }]} numberOfLines={1}>
             {label}
           </Text>
@@ -323,7 +327,7 @@ export function ListItem({
           {value}
         </Text>
       ) : null}
-      {onPress ? <Icon name="chevron-right" color={colors.text2} /> : null}
+      {onPress ? <Icon name="chevron-right" size={20} color={colors.text2} /> : null}
     </>
   );
   const label11y = value ? `${label}: ${value}` : label;
@@ -418,7 +422,8 @@ const useStyles = themed(() =>
     borderColor: 'transparent',
     overflow: 'hidden',
   },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 52 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 62 },
+  itemIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 56, paddingHorizontal: space.l },
   itemLabel: { color: colors.text, fontSize: 16, fontWeight: '500', flex: 1 },
   itemValue: { color: colors.text2, fontSize: 14, fontWeight: '600', maxWidth: '50%' },
