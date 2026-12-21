@@ -6,8 +6,15 @@ import Storage from 'expo-sqlite/kv-store';
 export const darkPalette = {
   bg: '#101418',
   surface: '#191E24',
-  primary: '#C6F65A',
+  /** Logo green: text, icons and accents. */
+  primary: '#94D206',
   onPrimary: '#101418',
+  /** Solid fill for main buttons and bars, with its text colour. */
+  fill: '#94D206',
+  onFill: '#101418',
+  /** Pale green wash (selected tab, chips) and the text on it. */
+  soft: '#26331A',
+  onSoft: '#C6F65A',
   text: '#FFFFFF',
   text2: '#B1B8BF',
   border: '#353C43',
@@ -25,8 +32,12 @@ export type Palette = typeof darkPalette;
 export const lightPalette: Palette = {
   bg: '#F2F4F7',
   surface: '#FFFFFF',
-  primary: '#3B7A00',
+  primary: '#3F7300',
   onPrimary: '#FFFFFF',
+  fill: '#94D206',
+  onFill: '#14200A',
+  soft: '#E4F1C8',
+  onSoft: '#27500A',
   text: '#0B0E11',
   text2: '#3F4851',
   border: '#C9D0D8',

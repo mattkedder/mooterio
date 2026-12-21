@@ -1,8 +1,8 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Wordmark } from '../../ui/Brand';
 import { isBatteryOptimized } from '../../battery/battery';
 import { MapPreview } from '../../map/MapPreview';
@@ -11,6 +11,8 @@ import { getRoute, useActiveRouteId } from '../../route/routes';
 import { getGoalM, useUnits } from '../../settings/store';
 import { listSavedRides } from '../../db/rides';
 import { consistency, goalProgress } from '../../metrics/progress';
+import { levelOf } from '../../explore/engine';
+import { useProgress } from '../../explore/store';
 import { GoalCard } from '../../ui/GoalCard';
 import { Button, Card, Icon, ListGroup, ListItem, StatusPill, type Tone } from '../../ui/components';
 import { distanceUnit, distanceValue, gpsQuality, type GpsQuality } from '../../ui/format';
@@ -20,10 +22,12 @@ import { showDialog } from '../../ui/Dialog';
 
 const GPS_PILL: Record<GpsQuality, string> = {
   searching: 'Searching GPS',
-  good: 'GPS Ready',
-  fair: 'GPS Fair',
-  weak: 'GPS Weak',
+  good: 'GPS ready',
+  fair: 'GPS fair',
+  weak: 'GPS weak',
 };
+/** How far the sheet overlaps the bottom of the map. */
+const OVERLAP = 24;
 const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', fair: 'warning', weak: 'error' };
 
 export default function Home() {
@@ -41,11 +45,16 @@ export default function Home() {
   const loadWeek = () => {
     const rides = listSavedRides();
     const now = Date.now();
-    return { goal: goalProgress(rides, getGoalM(), now), streak: consistency(rides, now).streak };
+    return { goal: goalProgress(rides, getGoalM(), now), streak: consistency(rides, now).streak, last: rides[0] ?? null };
   };
   const [week, setWeek] = useState(loadWeek);
   useFocusEffect(useCallback(() => setWeek(loadWeek()), []));
   const rideOpened = useRef(false);
+  const progress = useProgress();
+  const level = levelOf(progress.xp);
+  const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
+  const mapH = Math.round(winH * 0.42);
 
   /** Opens the ride screen at most once per visit to Home. */
   const openRide = useCallback(() => {
@@ -161,114 +170,175 @@ export default function Home() {
   const quality: GpsQuality = hasPermission ? gpsQuality(accuracy) : 'searching';
   const interrupted = ride !== null && serviceRunning === false;
 
-  return (
-    <SafeAreaView style={s.root} edges={['top']}>
-      <ScrollView contentContainerStyle={s.scroll}>
-        <View style={s.header}>
-          <Wordmark size={30} />
-          {hasPermission ? <StatusPill tone={GPS_TONE[quality]} text={GPS_PILL[quality]} /> : null}
-        </View>
+  const gpsText = hasPermission
+    ? `${GPS_PILL[quality]}${accuracy !== null && quality !== 'searching' ? ` · ±${Math.round(accuracy)} m` : ''}`
+    : null;
 
-        {hasPermission ? (
-          <MapPreview />
-        ) : (
+  return (
+    <View style={s.root}>
+      {/* Map behind everything, edge to edge under the status bar. */}
+      {hasPermission ? (
+        <View style={[s.mapBox, { height: mapH }]}>
+          <MapPreview height={mapH} edge creditBottom={OVERLAP + 6} />
+        </View>
+      ) : (
+        <View style={[s.hero, { height: mapH, paddingTop: insets.top }]}>
+          <View style={s.pin}>
+            <Icon name="directions-bike" size={40} color={colors.onFill} />
+          </View>
+          <View style={s.mapHint}>
+            <Icon name="gps-fixed" size={16} color={colors.primary} />
+            <Text style={s.mapHintText}>Show map</Text>
+          </View>
+        </View>
+      )}
+
+      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: mapH - OVERLAP }} showsVerticalScrollIndicator={false}>
+        {!hasPermission ? (
           <Pressable
-            style={({ pressed }) => [s.hero, pressed && { opacity: 0.8 }]}
+            style={[s.mapTap, { top: 0, height: mapH - OVERLAP }]}
             onPress={onShowMap}
             accessibilityRole="button"
             accessibilityLabel="Show map. Allows location access."
-          >
-            <View style={s.pin}>
-              <Icon name="directions-bike" size={40} color={colors.onPrimary} />
-            </View>
-            <View style={s.mapHint}>
-              <Icon name="gps-fixed" size={16} color={colors.primary} />
-              <Text style={s.mapHintText}>Show map</Text>
-            </View>
-          </Pressable>
-        )}
-
-        <Text style={s.title}>{ride ? 'Ride in progress' : 'Ready to ride?'}</Text>
-
-        {interrupted ? (
-          <Card tone="error">
-            <View style={s.row}>
-              <Icon name="error-outline" color={colors.error} />
-              <Text style={s.cardTitle}>Recording stopped</Text>
-            </View>
-            <Button label="Resume" icon="play-arrow" onPress={onRecover} />
-            <Button label="Finish & save" icon="flag" variant="secondary" onPress={onFinishInterrupted} />
-          </Card>
+          />
         ) : null}
+        <View style={[s.sheet, { minHeight: winH - mapH + OVERLAP }]}>
+          <View style={s.grabber} />
 
-        {!ride ? (
-          <ListGroup>
-            <ListItem
-              icon="gps-fixed"
-              label="GPS accuracy"
-              value={hasPermission ? (accuracy !== null ? `±${Math.round(accuracy)} m` : '…') : '—'}
-              valueTone={hasPermission ? GPS_TONE[quality] : undefined}
-            />
-            {route ? (
-              <ListItem
-                icon="navigation"
-                label={route.name}
-                value={`${distanceValue(route.lengthM, units)} ${distanceUnit(units)}`}
-                valueTone="good"
-                onPress={() => router.push(`/route/${route.id}`)}
-              />
-            ) : null}
-            {batteryOptimized ? (
-              <ListItem
-                icon="battery-alert"
-                tone="warning"
-                label="Battery saving"
-                value="On"
-                valueTone="warning"
-                onPress={() => router.push('/battery')}
-              />
-            ) : null}
-          </ListGroup>
-        ) : null}
+          {interrupted ? (
+            <Card tone="error">
+              <View style={s.row}>
+                <Icon name="error-outline" color={colors.error} />
+                <Text style={s.cardTitle}>Recording stopped</Text>
+              </View>
+              <Button label="Resume" icon="play-arrow" onPress={onRecover} />
+              <Button label="Finish & save" icon="flag" variant="secondary" onPress={onFinishInterrupted} />
+            </Card>
+          ) : null}
 
-        {ride && !interrupted ? (
-          <Button label="Back to ride" icon="directions-bike" size="large" onPress={openRide} />
-        ) : !ride ? (
-          <Button label={busy ? 'Starting…' : 'Start ride'} icon="play-arrow" size="large" onPress={onStart} disabled={busy} />
-        ) : null}
+          {ride && !interrupted ? (
+            <Button label="Back to ride" icon="directions-bike" size="large" onPress={openRide} />
+          ) : !ride ? (
+            <Button label={busy ? 'Starting…' : 'Start ride'} icon="play-arrow" size="large" onPress={onStart} disabled={busy} />
+          ) : null}
 
-        {!ride ? <GoalCard goal={week.goal} streak={week.streak} units={units} onChange={() => setWeek(loadWeek())} /> : null}
+          {!ride ? <GoalCard goal={week.goal} streak={week.streak} units={units} onChange={() => setWeek(loadWeek())} /> : null}
+
+          {!ride ? (
+            <View style={s.quick}>
+              <Pressable
+                style={({ pressed }) => [s.quickItem, pressed && s.pressed]}
+                disabled={!week.last}
+                onPress={() => week.last && router.push(`/summary/${week.last.id}`)}
+                accessibilityRole="button"
+              >
+                <Text style={s.quickLabel}>Last ride</Text>
+                <Text style={s.quickValue}>
+                  {week.last ? `${distanceValue(week.last.distanceM, units)} ${distanceUnit(units)}` : '—'}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [s.quickItem, pressed && s.pressed]}
+                onPress={() => router.navigate('/explore')}
+                accessibilityRole="button"
+              >
+                <Text style={s.quickLabel}>Level {level.n}</Text>
+                <Text style={s.quickValue} numberOfLines={1}>
+                  {level.name}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {!ride && (route || batteryOptimized) ? (
+            <ListGroup>
+              {route ? (
+                <ListItem
+                  icon="navigation"
+                  label={route.name}
+                  value={`${distanceValue(route.lengthM, units)} ${distanceUnit(units)}`}
+                  valueTone="good"
+                  onPress={() => router.push(`/route/${route.id}`)}
+                />
+              ) : null}
+              {batteryOptimized ? (
+                <ListItem
+                  icon="battery-alert"
+                  tone="warning"
+                  label="Battery saving"
+                  value="On"
+                  valueTone="warning"
+                  onPress={() => router.push('/battery')}
+                />
+              ) : null}
+            </ListGroup>
+          ) : null}
+        </View>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Status bar scrim and floating header stay on top of the map and the sheet. */}
+      <View style={[s.scrim, { height: insets.top }]} pointerEvents="none" />
+      <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
+        <Wordmark size={28} />
+        {gpsText ? (
+          <View style={s.pillBox}>
+            <StatusPill tone={GPS_TONE[quality]} text={gpsText} />
+          </View>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
 const useS = themed(() =>
   StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: space.l, gap: space.l },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hero: {
-    height: 200,
-    borderRadius: radius.l,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pin: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mapHint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.m },
-  mapHintText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800' },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-})
+    root: { flex: 1, backgroundColor: colors.bg },
+    mapBox: { position: 'absolute', top: 0, left: 0, right: 0 },
+    hero: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mapTap: { position: 'absolute', left: 0, right: 0 },
+    pin: {
+      width: 84,
+      height: 84,
+      borderRadius: 42,
+      backgroundColor: colors.fill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mapHint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.m, marginBottom: OVERLAP },
+    mapHintText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+    sheet: {
+      backgroundColor: colors.bg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: space.l,
+      paddingBottom: space.xl,
+      gap: space.l,
+    },
+    grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.s },
+    quick: { flexDirection: 'row', gap: space.m },
+    quickItem: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.l, paddingVertical: space.m, paddingHorizontal: space.l },
+    pressed: { opacity: 0.7 },
+    quickLabel: { color: colors.text2, fontSize: 14 },
+    quickValue: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 2 },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg + '99' },
+    header: {
+      position: 'absolute',
+      left: space.l,
+      right: space.l,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    pillBox: { backgroundColor: colors.surface + 'EE', borderRadius: 20, paddingHorizontal: space.m, paddingVertical: 6 },
+    cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  })
 );

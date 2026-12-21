@@ -111,11 +111,11 @@ const useS = themed(() =>
     buttonsRow: { flexDirection: 'row' },
     button: { minHeight: 52, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.m },
     buttonFlex: { flex: 1 },
-    primary: { backgroundColor: colors.primary },
+    primary: { backgroundColor: colors.fill },
     danger: { backgroundColor: colors.error },
     cancel: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
     buttonText: { fontSize: 17, fontWeight: '800', textAlign: 'center' },
-    primaryText: { color: colors.onPrimary },
+    primaryText: { color: colors.onFill },
     dangerText: { color: colors.onError },
     cancelText: { color: colors.text },
   })

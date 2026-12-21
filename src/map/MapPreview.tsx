@@ -12,11 +12,11 @@ export function useMapStyle(): string {
 }
 
 /** Small map following the rider's position. Needs location permission. */
-export function MapPreview({ height = 200 }: { height?: number }) {
+export function MapPreview({ height = 200, edge = false, creditBottom = 6 }: { height?: number; edge?: boolean; creditBottom?: number }) {
   const s = useS();
   const mapStyle = useMapStyle();
   return (
-    <View style={[s.root, { height }]}>
+    <View style={[s.root, edge && s.edge, { height }]}>
       <Map
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
@@ -30,7 +30,7 @@ export function MapPreview({ height = 200 }: { height?: number }) {
         <NativeUserLocation />
       </Map>
       {/* OpenStreetMap licence requires a visible credit. */}
-      <Text style={s.credit} pointerEvents="none">
+      <Text style={[s.credit, { bottom: creditBottom }]} pointerEvents="none">
         © OpenStreetMap
       </Text>
     </View>
@@ -46,6 +46,7 @@ const useS = themed(() =>
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  edge: { borderRadius: 0, borderWidth: 0 },
   credit: {
     position: 'absolute',
     right: 8,

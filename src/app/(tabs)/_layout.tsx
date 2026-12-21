@@ -1,11 +1,23 @@
-import type { ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { Icon, type IconName } from '../../ui/components';
 import { colors, useTheme } from '../../ui/theme';
 
+/** Selected tab: icon on a soft green pill. */
 const tab = (title: string, icon: IconName) => ({
   title,
-  tabBarIcon: ({ color }: { color: ColorValue }) => <Icon name={icon} color={String(color)} />,
+  tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <View
+      style={{
+        backgroundColor: focused ? colors.soft : 'transparent',
+        borderRadius: 14,
+        paddingHorizontal: 16,
+        paddingVertical: 3,
+      }}
+    >
+      <Icon name={icon} size={22} color={focused ? colors.onSoft : String(color)} />
+    </View>
+  ),
 });
 
 export default function TabsLayout() {
@@ -15,11 +27,12 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        // Same colour as the screens, no top line: the menu blends into the page.
+        tabBarStyle: { backgroundColor: colors.bg, borderTopWidth: 0, elevation: 0 },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.text2,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
-        tabBarItemStyle: { paddingTop: 4 },
+        tabBarItemStyle: { paddingTop: 6 },
       }}
     >
       <Tabs.Screen name="index" options={tab('Ride', 'directions-bike')} />

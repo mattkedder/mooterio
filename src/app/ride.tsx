@@ -5,7 +5,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RideMap } from '../map/RideMap';
 import { useTrack } from '../map/useTrack';
 import { ARRIVED_M, NavBanner } from '../route/NavBanner';
@@ -65,6 +65,7 @@ export default function RideScreen() {
   }, [turnSoon]);
   const [locked, setLocked] = useState(false);
   const [mapFull, setMapFull] = useState(false);
+  const insets = useSafeAreaInsets();
   const [unlockHint, setUnlockHint] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -194,13 +195,17 @@ export default function RideScreen() {
   );
   const mapView = (
     <View style={mapFull ? s.mapFull : landscape ? s.mapLand : s.map}>
-      <RideMap segments={segments} route={route?.points} mode="live" style={s.mapFill} />
+      <RideMap segments={segments} route={route?.points} mode="live" style={mapFull ? s.mapEdge : s.mapFill} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={mapFull ? 'Make map small' : 'Show map full screen'}
         onPress={() => setMapFull((v) => !v)}
         hitSlop={8}
-        style={({ pressed }) => [s.mapToggle, pressed && { opacity: 0.6 }]}
+        style={({ pressed }) => [
+          s.mapToggle,
+          mapFull && { top: insets.top + space.s, right: insets.right + space.s },
+          pressed && { opacity: 0.6 },
+        ]}
       >
         <Icon name={mapFull ? 'minimize' : 'maximize'} size={24} color={colors.text} />
       </Pressable>
@@ -240,7 +245,9 @@ export default function RideScreen() {
   );
 
   return (
-    <SafeAreaView style={s.root}>
+    // Full-screen map: edge to edge (under the status and navigation bars); only the
+    // floating controls keep to the safe area.
+    <SafeAreaView style={mapFull ? s.rootFull : s.root} edges={mapFull ? [] : undefined}>
       {landscape || mapFull ? null : (
         <>
           <View style={s.status}>
@@ -255,7 +262,12 @@ export default function RideScreen() {
         <View style={s.fullWrap}>
           {mapView}
           {/* Floating info over the map */}
-          <View style={s.fullTop} pointerEvents="box-none">
+          {/* Light scrim so the status bar icons stay readable over the map */}
+          <View style={[s.statusScrim, { height: insets.top }]} pointerEvents="none" />
+          <View
+            style={[s.fullTop, { top: insets.top + space.s, left: insets.left + space.s, right: insets.right + 56 + space.s }]}
+            pointerEvents="box-none"
+          >
             {navView ? <View style={s.fullNav}>{navView}</View> : null}
             <View style={s.fullInfo} pointerEvents="none">
               <View style={s.fullSpeedRow}>
@@ -269,7 +281,15 @@ export default function RideScreen() {
             </View>
           </View>
           {lockOverlay}
-          <View style={[s.fullActions, landscape && s.fullActionsLand]}>{actionButtons}</View>
+          <View
+            style={[
+              s.fullActions,
+              { right: insets.right + space.m, bottom: insets.bottom + space.l },
+              landscape && [s.fullActionsLand, { top: insets.top, bottom: insets.bottom }],
+            ]}
+          >
+            {actionButtons}
+          </View>
         </View>
       ) : landscape ? (
         <View style={s.landRow}>
@@ -322,7 +342,7 @@ export default function RideScreen() {
         </>
       )}
       {pinned ? (
-        <View style={s.toast} pointerEvents="none" accessibilityLiveRegion="polite">
+        <View style={[s.toast, mapFull && { top: insets.top + 56 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <Icon name="map-pin" size={20} color={colors.onPrimary} />
           <Text style={s.toastText}>{pinned}</Text>
         </View>
@@ -377,6 +397,9 @@ const useS = themed(() =>
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.l },
   map: { flex: 1, minHeight: 120, marginTop: space.m },
   mapFill: { flex: 1 },
+  mapEdge: { flex: 1, borderRadius: 0, borderWidth: 0 },
+  rootFull: { flex: 1, backgroundColor: colors.bg },
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg + '99' },
   mapToggle: {
     position: 'absolute',
     top: space.s,
@@ -387,9 +410,9 @@ const useS = themed(() =>
     borderWidth: 1,
     borderColor: colors.border,
   },
-  fullWrap: { flex: 1, paddingVertical: space.s },
-  mapFull: { flex: 1 },
-  fullTop: { position: 'absolute', top: space.s, left: 0, right: 56, padding: space.s, gap: space.s, alignItems: 'flex-start' },
+  fullWrap: { flex: 1 },
+  mapFull: { ...StyleSheet.absoluteFill },
+  fullTop: { position: 'absolute', gap: space.s, alignItems: 'flex-start' },
   fullNav: { alignSelf: 'stretch' },
   fullInfo: {
     backgroundColor: colors.surface + 'E6',
@@ -403,7 +426,7 @@ const useS = themed(() =>
   fullSpeed: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '900', fontStyle: 'italic', fontVariant: ['tabular-nums'] },
   fullUnit: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 10 },
   fullSub: { color: colors.text2, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  fullActions: { position: 'absolute', right: space.s, bottom: space.l + space.s, flexDirection: 'row', gap: space.m, alignItems: 'center' },
+  fullActions: { position: 'absolute', flexDirection: 'row', gap: space.m, alignItems: 'center' },
   fullActionsLand: { flexDirection: 'column', top: 0, bottom: 0, justifyContent: 'center' },
   landRow: { flex: 1, flexDirection: 'row', gap: space.m, paddingVertical: space.s },
   landInfo: { width: '40%', gap: space.s, paddingTop: space.s },

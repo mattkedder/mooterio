@@ -144,7 +144,7 @@ type ButtonProps = {
 
 export function Button({ label, onPress, icon, variant = 'primary', size = 'normal', disabled, style }: ButtonProps) {
   const styles = useStyles();
-  const fg = variant === 'primary' ? colors.onPrimary : variant === 'danger' ? colors.error : colors.primary;
+  const fg = variant === 'primary' ? colors.onFill : variant === 'danger' ? colors.error : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -370,7 +370,7 @@ const useStyles = themed(() =>
     gap: space.s,
   },
   buttonLarge: { minHeight: 64, borderRadius: radius.l },
-  primary: { backgroundColor: colors.primary },
+  primary: { backgroundColor: colors.fill },
   secondary: { borderWidth: 1.5, borderColor: colors.primary },
   danger: { borderWidth: 1.5, borderColor: colors.error },
   buttonText: { fontSize: 17, fontWeight: '700' },
