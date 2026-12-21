@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mooterio",
     "slug": "tuntun",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -17,7 +17,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tuntun.cycling"
+      "package": "com.tuntun.cycling",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -45,7 +46,8 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withReleaseSigning"
     ],
     "scheme": "tuntun"
   }

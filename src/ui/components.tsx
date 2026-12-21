@@ -1,4 +1,6 @@
 import {
+  ArchiveArrowUp,
+  ArchiveRestore,
   ArrowLeft,
   ArrowUp,
   ArrowUpLeft,
@@ -73,6 +75,8 @@ const ICONS = {
   'error-outline': CircleAlert,
   'check-circle': CircleCheck,
   storage: Database,
+  backup: ArchiveArrowUp,
+  restore: ArchiveRestore,
   'file-download': Download,
   'more-vert': EllipsisVertical,
   'open-in-new': ExternalLink,

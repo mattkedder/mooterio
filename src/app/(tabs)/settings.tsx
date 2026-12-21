@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isBatteryOptimized } from '../../battery/battery';
+import { importBackup, pickBackup, previewImport, saveBackupToFolder, shareBackup } from '../../backup/backup';
 import { chooseExportFolder, folderLabel, getExportFolder } from '../../connect/export';
 import { connectStrava, disconnectStrava, stravaConfigured, useStravaAthlete } from '../../connect/strava';
 import { deleteAllRides, listSavedRides } from '../../db/rides';
@@ -74,6 +75,78 @@ export default function Settings() {
       { text: 'Automatic (follow phone)', onPress: () => setPref('auto') },
       { text: 'Cancel', style: 'cancel' },
     ]);
+
+  const [busy, setBusy] = useState(false);
+  const fail = (title: string) => (e: unknown) => showDialog(title, e instanceof Error ? e.message : String(e));
+
+  const onExport = () =>
+    showDialog(
+      'Back up your rides',
+      'Saves every ride, route, spot and your settings in one file. Keep it somewhere safe, like Google Drive, to restore after reinstalling or on a new phone.',
+      [
+        {
+          text: 'Save to folder',
+          onPress: () => {
+            setBusy(true);
+            saveBackupToFolder()
+              .then((r) => {
+                if (r) {
+                  setFolder(r.folder);
+                  showDialog('Backup saved', `${r.name}\nin ${folderLabel(r.folder)}`);
+                }
+              })
+              .catch(fail('Could not save the backup'))
+              .finally(() => setBusy(false));
+          },
+        },
+        {
+          text: 'Share…',
+          onPress: () => {
+            setBusy(true);
+            shareBackup()
+              .catch(fail('Could not share the backup'))
+              .finally(() => setBusy(false));
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+
+  const onImport = () => {
+    setBusy(true);
+    pickBackup()
+      .then((b) => {
+        if (!b) return;
+        const plan = previewImport(b);
+        const n = plan.rides.length + plan.routes.length + plan.spots.length;
+        if (n === 0) {
+          showDialog('Already up to date', 'Everything in this backup is already on this phone.');
+          return;
+        }
+        const parts = [
+          plan.rides.length ? `${plan.rides.length} ride${plan.rides.length === 1 ? '' : 's'}` : '',
+          plan.routes.length ? `${plan.routes.length} route${plan.routes.length === 1 ? '' : 's'}` : '',
+          plan.spots.length ? `${plan.spots.length} spot${plan.spots.length === 1 ? '' : 's'}` : '',
+        ].filter(Boolean);
+        const skipped = plan.skipped ? ` ${plan.skipped} ride${plan.skipped === 1 ? ' is' : 's are'} already here and stay as they are.` : '';
+        showDialog('Restore backup?', `Adds ${parts.join(', ')} to this phone. Nothing here is deleted.${skipped}`, [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            onPress: () => {
+              try {
+                const r = importBackup(b);
+                showDialog('Backup restored', `${r.rides} ride${r.rides === 1 ? '' : 's'} added.`);
+              } catch (e) {
+                fail('Could not restore the backup')(e);
+              }
+            },
+          },
+        ]);
+      })
+      .catch(fail('Could not read the backup'))
+      .finally(() => setBusy(false));
+  };
 
   const onDeleteAll = () => {
     const n = listSavedRides().length;
@@ -169,10 +242,12 @@ export default function Settings() {
             onPress={onUnits}
           />
           <ListItem icon="storage" label="Data storage" value="On this device" />
+          <ListItem icon="backup" label="Back up rides" onPress={busy ? undefined : onExport} />
+          <ListItem icon="restore" label="Restore backup" onPress={busy ? undefined : onImport} />
           <ListItem icon="delete-outline" tone="error" label="Delete all rides" onPress={onDeleteAll} />
         </ListGroup>
 
-        <Text style={s.version}>Mooterio {Constants.expoConfig?.version ?? ''} · v0.1</Text>
+        <Text style={s.version}>Mooterio {Constants.expoConfig?.version ?? ''}</Text>
       </ScrollView>
     </SafeAreaView>
   );
