@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
 import { uploadViaWebsite } from '../../connect/upload';
@@ -23,6 +23,9 @@ import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, r
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
 
+/** How far the sheet overlaps the bottom of the map. */
+const OVERLAP = 24;
+
 export default function Summary() {
   const s = useS();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,6 +43,16 @@ export default function Summary() {
   const gain = useMemo(() => loadProgress().byRide[rideId] ?? null, [rideId]);
   const newRecords = useMemo(() => records(counts(listSavedRides()).map(rideNumbers)).broken[rideId] ?? [], [rideId]);
   const cleanMax = useMemo(() => (ride ? rideNumbers(ride).maxSpeedMps : 0), [ride]);
+  const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
+  const mapH = Math.round(winH * 0.42);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  // Status bar strip: see-through over the map, solid once the sheet slides under it.
+  const scrimOpacity = scrollY.interpolate({
+    inputRange: [0, Math.max(1, mapH - OVERLAP - insets.top)],
+    outputRange: [0.6, 1],
+    extrapolate: 'clamp',
+  });
 
   if (!ride) {
     return (
@@ -111,174 +124,200 @@ export default function Summary() {
     ]);
 
   return (
-    <SafeAreaView style={s.root}>
-      <View style={s.top}>
-        <IconButton icon="arrow-back" label="Back to stats" onPress={close} />
-        <View style={s.saved}>
-          <Icon name="check-circle" color={colors.primary} />
-          <Text style={s.savedText}>Ride saved</Text>
-        </View>
-        <IconButton icon="more-vert" label="More options" onPress={onMenu} />
-      </View>
+    <View style={s.root}>
+      {/* The whole track, edge to edge under the status bar. */}
+      <RideMap
+        segments={segments}
+        mode="fit"
+        style={[s.map, { height: mapH }]}
+        fitPadding={{ top: insets.top + 72, right: 32, bottom: OVERLAP + 32, left: 32 }}
+        creditBottom={OVERLAP + 6}
+      />
 
-      <ScrollView contentContainerStyle={s.scroll}>
-        <RideMap segments={segments} mode="fit" style={s.map} />
-
-        <Text style={s.distance} accessibilityLabel={`${distanceValue(ride.distanceM, units)} ${distanceUnit(units)}`}>
-          {distanceValue(ride.distanceM, units)}
-          <Text style={s.distanceUnit}> {distanceUnit(units)}</Text>
-        </Text>
-
-        <View style={s.stats}>
-          <Stat label="RIDE TIME" value={duration(ride.movingMs)} />
-          <Stat label="AVG SPEED" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-          <Stat label="MAX SPEED" value={speedValue(cleanMax || null, units)} unit={speedUnit(units)} />
-        </View>
-        <View style={s.stats}>
-          <Stat
-            label="CLIMB"
-            value={elev ? elevationValue(elev.summary.gainM, units) : '—'}
-            unit={elev ? elevationUnit(units) : undefined}
-          />
-          <Stat
-            label="DESCENT"
-            value={elev ? elevationValue(elev.summary.lossM, units) : '—'}
-            unit={elev ? elevationUnit(units) : undefined}
-          />
-          <Stat
-            label="CALORIES"
-            value={weightKg ? String(Math.round(rideKcal(ride.movingMs, ride.distanceM, weightKg))) : '—'}
-            unit={weightKg ? 'kcal' : undefined}
-          />
-        </View>
-        {elev ? <ElevationChart profile={elev.profile} units={units} /> : null}
-
-        <View style={s.meta}>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            onEndEditing={() => renameRide(ride.id, title)}
-            style={s.title}
-            accessibilityLabel="Ride title"
-            returnKeyType="done"
-            maxLength={60}
-          />
-          <Text style={s.date}>
-            {rideDate(ride.startedAt)} · {duration(elapsed)} total
-          </Text>
-        </View>
-
-        {newRecords.length ? (
-          <View style={s.record} accessible accessibilityLabel={`New personal record: ${newRecords.map((k) => RECORD_LABEL[k]).join(', ')}`}>
-            <Icon name="trophy" size={28} color={colors.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.recordTitle}>New personal record!</Text>
-              <Text style={s.xpLine}>{newRecords.map((k) => RECORD_LABEL[k]).join(' · ')}</Text>
+      <Animated.ScrollView
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={{ paddingTop: mapH - OVERLAP }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+      >
+        <View style={[s.mapArea, { height: mapH - OVERLAP }]} pointerEvents="box-none">
+          <View style={[s.top, { top: insets.top + space.s }]}>
+            <View style={s.round}>
+              <IconButton icon="arrow-back" label="Back to stats" onPress={close} />
+            </View>
+            <View style={s.round}>
+              <IconButton icon="more-vert" label="More options" onPress={onMenu} />
             </View>
           </View>
-        ) : null}
+        </View>
 
-        {gain && gain.xp > 0 ? (
-          <Pressable style={s.xp} onPress={() => router.navigate('/explore')} accessibilityRole="button">
-            <Text style={s.xpValue}>+{gain.xp} XP</Text>
-            <View style={{ flex: 1, gap: 2 }}>
-              {gain.newTiles > 0 ? (
-                <Text style={s.xpLine}>
-                  {gain.newTiles} new squares
-                  {gain.newAreas ? ` · ${gain.newAreas} new ${gain.newAreas > 1 ? 'areas' : 'area'}` : ''}
-                  {gain.newRegions ? ` · ${gain.newRegions} new ${gain.newRegions > 1 ? 'regions' : 'region'}` : ''}
-                </Text>
-              ) : null}
-              {gain.square ? <Text style={s.xpLine}>Max square grew to {gain.square}×{gain.square}</Text> : null}
-              {gain.stops.map((st) => (
-                <Text key={st} style={[s.xpLine, s.xpBadge]}>
-                  Journey: reached {st}
-                </Text>
-              ))}
-              {gain.badges.map((b) => (
-                <Text key={`${b.code}${b.tier}`} style={[s.xpLine, s.xpBadge]}>
-                  Badge: {BADGES.find((x) => x.code === b.code)?.name} · {TIERS[b.tier - 1]}
-                </Text>
-              ))}
-              {!gain.newTiles && !gain.square && !gain.stops.length && !gain.badges.length ? <Text style={s.xpLine}>Ride completed</Text> : null}
-            </View>
-            <Icon name="chevron-right" color={colors.text2} />
-          </Pressable>
-        ) : null}
+        <View style={[s.sheet, { minHeight: winH - mapH + OVERLAP }]}>
+          <View style={s.grabber} />
 
-        {ride.gapCount > 0 ? (
-          <ListGroup tone="warning">
-            <ListItem
-              icon="gps-off"
-              tone="warning"
-              label="GPS lost"
-              value={`${ride.gapCount}×`}
-              valueTone="warning"
-              onPress={() => showDialog('GPS was lost', 'Gaps longer than 30 seconds are not counted in distance.')}
+          <View style={s.meta}>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              onEndEditing={() => renameRide(ride.id, title)}
+              style={s.title}
+              accessibilityLabel="Ride title"
+              returnKeyType="done"
+              maxLength={60}
             />
+            <View style={s.savedRow}>
+              <Icon name="check-circle" size={16} color={colors.primary} />
+              <Text style={s.date}>
+                {rideDate(ride.startedAt)} · {duration(elapsed)} total
+              </Text>
+            </View>
+          </View>
+
+          <Text style={s.distance} accessibilityLabel={`${distanceValue(ride.distanceM, units)} ${distanceUnit(units)}`}>
+            {distanceValue(ride.distanceM, units)}
+            <Text style={s.distanceUnit}> {distanceUnit(units)}</Text>
+          </Text>
+
+          <View style={s.stats}>
+            <Stat label="Ride time" value={duration(ride.movingMs)} />
+            <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+            <Stat label="Max speed" value={speedValue(cleanMax || null, units)} unit={speedUnit(units)} />
+          </View>
+          <View style={s.stats}>
+            <Stat
+              label="Climb"
+              value={elev ? elevationValue(elev.summary.gainM, units) : '—'}
+              unit={elev ? elevationUnit(units) : undefined}
+            />
+            <Stat
+              label="Descent"
+              value={elev ? elevationValue(elev.summary.lossM, units) : '—'}
+              unit={elev ? elevationUnit(units) : undefined}
+            />
+            <Stat
+              label="Calories"
+              value={weightKg ? String(Math.round(rideKcal(ride.movingMs, ride.distanceM, weightKg))) : '—'}
+              unit={weightKg ? 'kcal' : undefined}
+            />
+          </View>
+          {elev ? <ElevationChart profile={elev.profile} units={units} /> : null}
+
+          {newRecords.length ? (
+            <View style={s.soft} accessible accessibilityLabel={`New personal record: ${newRecords.map((k) => RECORD_LABEL[k]).join(', ')}`}>
+              <View style={s.softIcon}>
+                <Icon name="trophy" size={24} color={colors.onFill} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.softTitle}>New personal record</Text>
+                <Text style={s.xpLine}>{newRecords.map((k) => RECORD_LABEL[k]).join(' · ')}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {gain && gain.xp > 0 ? (
+            <Pressable style={({ pressed }) => [s.soft, pressed && { opacity: 0.7 }]} onPress={() => router.navigate('/explore')} accessibilityRole="button">
+              <Text style={s.xpValue}>+{gain.xp} XP</Text>
+              <View style={{ flex: 1, gap: 2 }}>
+                {gain.newTiles > 0 ? (
+                  <Text style={s.xpLine}>
+                    {gain.newTiles} new squares
+                    {gain.newAreas ? ` · ${gain.newAreas} new ${gain.newAreas > 1 ? 'areas' : 'area'}` : ''}
+                    {gain.newRegions ? ` · ${gain.newRegions} new ${gain.newRegions > 1 ? 'regions' : 'region'}` : ''}
+                  </Text>
+                ) : null}
+                {gain.square ? <Text style={s.xpLine}>Max square grew to {gain.square}×{gain.square}</Text> : null}
+                {gain.stops.map((st) => (
+                  <Text key={st} style={[s.xpLine, s.xpBadge]}>
+                    Journey: reached {st}
+                  </Text>
+                ))}
+                {gain.badges.map((b) => (
+                  <Text key={`${b.code}${b.tier}`} style={[s.xpLine, s.xpBadge]}>
+                    Badge: {BADGES.find((x) => x.code === b.code)?.name} · {TIERS[b.tier - 1]}
+                  </Text>
+                ))}
+                {!gain.newTiles && !gain.square && !gain.stops.length && !gain.badges.length ? <Text style={s.xpLine}>Ride completed</Text> : null}
+              </View>
+              <Icon name="chevron-right" color={colors.text2} />
+            </Pressable>
+          ) : null}
+
+          {ride.gapCount > 0 ? (
+            <ListGroup tone="warning">
+              <ListItem
+                icon="gps-off"
+                tone="warning"
+                label="GPS lost"
+                value={`${ride.gapCount}×`}
+                valueTone="warning"
+                onPress={() => showDialog('GPS was lost', 'Gaps longer than 30 seconds are not counted in distance.')}
+              />
+            </ListGroup>
+          ) : null}
+
+          <ListGroup>
+            <ListItem icon="share" label="Share image" onPress={() => router.push(`/share/${ride.id}`)} />
+            <ListItem
+              icon="upload"
+              label="Upload to Strava"
+              logo="strava"
+              value={uploading ? 'Uploading…' : stravaId ? '✓ Uploaded' : athlete ? 'Upload' : 'Save & open'}
+              valueTone={stravaId ? 'good' : undefined}
+              onPress={onStrava}
+            />
+            <ListItem icon="file-download" label="Upload to Komoot" logo="komoot" value="Save & open" onPress={onKomoot} />
+            <ListItem icon="file-download" label="Export GPX" value={sharing ? '…' : undefined} onPress={onShare} />
           </ListGroup>
-        ) : null}
+        </View>
+      </Animated.ScrollView>
 
-        <ListGroup>
-          <ListItem icon="share" label="Share image" onPress={() => router.push(`/share/${ride.id}`)} />
-          <ListItem
-            icon="upload"
-            label="Upload to Strava"
-            logo="strava"
-            value={uploading ? 'Uploading…' : stravaId ? '✓ Uploaded' : athlete ? 'Upload' : 'Save & open'}
-            valueTone={stravaId ? 'good' : undefined}
-            onPress={onStrava}
-          />
-          <ListItem icon="file-download" label="Upload to Komoot" logo="komoot" value="Save & open" onPress={onKomoot} />
-          <ListItem icon="file-download" label="Export GPX" value={sharing ? '…' : undefined} onPress={onShare} />
-        </ListGroup>
-      </ScrollView>
+      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }]} pointerEvents="none" />
 
-      <View style={s.footer}>
+      <View style={[s.footer, { paddingBottom: insets.bottom + space.m }]}>
         <Button label="Done" icon="check" size="large" onPress={close} />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const useS = themed(() =>
   StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.xs, paddingTop: space.s },
-  saved: { flexDirection: 'row', alignItems: 'center', gap: space.s, flex: 1 },
-  savedText: { color: colors.text, fontSize: 22, fontWeight: '800' },
-  scroll: { padding: space.l, gap: space.l },
-  map: { height: 220 },
-  distance: { color: colors.text, fontSize: 64, fontWeight: '900', fontStyle: 'italic' },
-  distanceUnit: { fontSize: 28, fontStyle: 'normal', fontWeight: '700' },
-  stats: { flexDirection: 'row', gap: space.m },
-  meta: { gap: 2 },
-  title: { color: colors.text, fontSize: 18, fontWeight: '700', padding: 0 },
-  date: { color: colors.text2, fontSize: 14 },
-  footer: { padding: space.l },
-  xp: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    padding: space.m,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-  },
-  xpValue: { color: colors.primary, fontSize: 28, fontWeight: '900', fontStyle: 'italic' },
-  xpLine: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  xpBadge: { color: colors.primary, fontWeight: '800' },
-  record: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    padding: space.m,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.primary,
-  },
-  recordTitle: { color: colors.primary, fontSize: 18, fontWeight: '900' },
-})
+    root: { flex: 1, backgroundColor: colors.bg },
+    scroll: { padding: space.l, gap: space.l },
+    map: { position: 'absolute', top: 0, left: 0, right: 0, borderRadius: 0, borderWidth: 0 },
+    mapArea: { position: 'absolute', top: 0, left: 0, right: 0 },
+    top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between' },
+    round: { backgroundColor: colors.surface + 'EE', borderRadius: 24 },
+    sheet: {
+      backgroundColor: colors.bg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: space.l,
+      paddingBottom: 120,
+      gap: space.l,
+    },
+    grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.s },
+    meta: { gap: 4 },
+    title: { color: colors.text, fontSize: 24, fontWeight: '800', padding: 0 },
+    savedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    date: { color: colors.text2, fontSize: 14 },
+    distance: { color: colors.text, fontSize: 64, fontWeight: '900', fontStyle: 'italic', marginTop: -space.s },
+    distanceUnit: { fontSize: 28, fontStyle: 'normal', fontWeight: '700' },
+    stats: { flexDirection: 'row', gap: space.m },
+    soft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.m,
+      padding: space.m,
+      borderRadius: 16,
+      backgroundColor: colors.soft,
+    },
+    softIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' },
+    softTitle: { color: colors.onSoft, fontSize: 17, fontWeight: '900' },
+    xpValue: { color: colors.onSoft, fontSize: 28, fontWeight: '900', fontStyle: 'italic' },
+    xpLine: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    xpBadge: { color: colors.onSoft, fontWeight: '800' },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
+    footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, paddingTop: space.m, backgroundColor: colors.bg },
+  })
 );

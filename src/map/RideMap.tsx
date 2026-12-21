@@ -28,10 +28,13 @@ type Props = {
   /** A route to follow, drawn under the track. */
   route?: Point[];
   style?: StyleProp<ViewStyle>;
+  /** fit mode: room around the track (e.g. under a header or sheet). */
+  fitPadding?: { top: number; right: number; bottom: number; left: number };
+  creditBottom?: number;
 };
 
 /** Map with the ride's track as a lime line. */
-export function RideMap({ segments, mode, route, style }: Props) {
+export function RideMap({ segments, mode, route, style, fitPadding, creditBottom = 6 }: Props) {
   const s = useS();
   const mapStyle = useMapStyle();
   const track = useMemo(() => trackGeoJSON(segments), [segments]);
@@ -84,7 +87,7 @@ export function RideMap({ segments, mode, route, style }: Props) {
           <Camera
             initialViewState={{
               bounds: bounds!,
-              padding: { top: 32, right: 32, bottom: 32, left: 32 },
+              padding: fitPadding ?? { top: 32, right: 32, bottom: 32, left: 32 },
             }}
           />
         )}
@@ -140,7 +143,7 @@ export function RideMap({ segments, mode, route, style }: Props) {
         )}
       </Map>
       {/* OpenStreetMap licence requires a visible credit. */}
-      <Text style={s.credit} pointerEvents="none">
+      <Text style={[s.credit, { bottom: creditBottom }]} pointerEvents="none">
         © OpenStreetMap
       </Text>
     </View>
