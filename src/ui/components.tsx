@@ -14,6 +14,8 @@ import {
   Compass,
   Grid3x3,
   Minimize2,
+  Minus,
+  Scan,
   CornerUpRight,
   FileUp,
   MapPin,
@@ -120,6 +122,8 @@ const ICONS = {
   explore: Compass,
   grid: Grid3x3,
   minimize: Minimize2,
+  minus: Minus,
+  'fit-all': Scan,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

@@ -1,11 +1,13 @@
 import {
   Camera,
+  type CameraRef,
   GeoJSONSource,
+  Images,
   Layer,
   Map,
   NativeUserLocation,
 } from "@maplibre/maplibre-react-native";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,7 +15,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Icon } from "../ui/components";
+import { Icon, IconButton } from "../ui/components";
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from "./MapPreview";
 import { endpointsGeoJSON, trackBounds, trackGeoJSON } from "./track";
@@ -31,10 +33,38 @@ type Props = {
   /** fit mode: room around the track (e.g. under a header or sheet). */
   fitPadding?: { top: number; right: number; bottom: number; left: number };
   creditBottom?: number;
+  /** fit mode: the track split by gradient, each piece with its colour (drawn over the track). */
+  gradeLines?: { color: string; points: Point[] }[];
+  /** fit mode: part of the track to highlight (a selected climb). */
+  highlight?: Point[] | null;
+  /** fit mode: a dot at this spot (where the finger is on the elevation chart). */
+  marker?: Point | null;
+  /** fit mode: full-screen map with zoom and "show all" buttons. Re-fits the track when it changes. */
+  full?: boolean;
+  /** Room above and below the zoom buttons (status bar, bottom bar). */
+  controlsInset?: { top: number; bottom: number };
 };
 
+const ROUTE_ARROW = require("../../assets/map/route-arrow.png");
+
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
 /** Map with the ride's track as a lime line. */
-export function RideMap({ segments, mode, route, style, fitPadding, creditBottom = 6 }: Props) {
+export function RideMap({
+  segments,
+  mode,
+  route,
+  style,
+  fitPadding,
+  creditBottom = 6,
+  gradeLines,
+  highlight,
+  marker,
+  full = false,
+  controlsInset = { top: 0, bottom: 0 },
+}: Props) {
+  const camera = useRef<CameraRef>(null);
+  const zoom = useRef(14);
   const s = useS();
   const mapStyle = useMapStyle();
   const track = useMemo(() => trackGeoJSON(segments), [segments]);
@@ -47,6 +77,33 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
       ),
     [segments, route],
   );
+  const grades = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: "FeatureCollection",
+      features: (gradeLines ?? [])
+        .filter((g) => g.points.length >= 2)
+        .map((g) => ({
+          type: "Feature",
+          properties: { color: g.color },
+          geometry: { type: "LineString", coordinates: g.points.map((q) => [q.lon, q.lat]) },
+        })),
+    }),
+    [gradeLines],
+  );
+  const highlightLine = useMemo(
+    () => (highlight && highlight.length >= 2 ? trackGeoJSON([highlight]) : EMPTY),
+    [highlight],
+  );
+  const markerPoint = useMemo<GeoJSON.FeatureCollection>(
+    () =>
+      marker
+        ? {
+            type: "FeatureCollection",
+            features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [marker.lon, marker.lat] } }],
+          }
+        : EMPTY,
+    [marker],
+  );
   const bounds = useMemo(
     () =>
       mode === "fit"
@@ -54,6 +111,24 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
         : null,
     [segments, route, mode],
   );
+
+  const fitAll = (duration = 400) => {
+    if (bounds) camera.current?.fitBounds(bounds, { padding: fitPadding, duration });
+  };
+  // Switching between the small map and the full map changes its size: fit the track again.
+  useEffect(() => {
+    if (mode !== "fit") return;
+    const t = setTimeout(() => {
+      if (bounds) camera.current?.fitBounds(bounds, { padding: fitPadding, duration: 300 });
+    }, 120);
+    return () => clearTimeout(t);
+    // Only on a mode change; padding and bounds come along with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full]);
+  const zoomBy = (d: number) => {
+    zoom.current = Math.max(3, Math.min(19, zoom.current + d));
+    camera.current?.zoomTo(zoom.current, { duration: 250 });
+  };
 
   if (mode === "fit" && !bounds) {
     return (
@@ -77,14 +152,19 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
         attribution={false}
         touchRotate={false}
         touchPitch={false}
+        onRegionDidChange={(e) => {
+          zoom.current = e.nativeEvent.zoom;
+        }}
         accessibilityLabel={
           mode === "live" ? "Map with your route so far" : "Map of this ride"
         }
       >
+        <Images images={{ "route-arrow": ROUTE_ARROW }} />
         {mode === "live" ? (
           <Camera trackUserLocation="default" zoom={16} />
         ) : (
           <Camera
+            ref={camera}
             initialViewState={{
               bounds: bounds!,
               padding: fitPadding ?? { top: 32, right: 32, bottom: 32, left: 32 },
@@ -96,12 +176,29 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
             <Layer
               id="route-line"
               type="line"
-              paint={{
-                "line-color": colors.route,
-                "line-width": 6,
-                "line-opacity": 0.85,
-              }}
+              // Riding: a wide, see-through guide, so the recorded track shows on top of it.
+              paint={
+                mode === "live"
+                  ? { "line-color": colors.route, "line-width": 12, "line-opacity": 0.35 }
+                  : { "line-color": colors.route, "line-width": 6, "line-opacity": 0.85 }
+              }
               layout={{ "line-cap": "round", "line-join": "round" }}
+            />
+            {/* Arrows along the route so it is clear which way to ride. */}
+            <Layer
+              id="route-arrows"
+              type="symbol"
+              layout={{
+                "symbol-placement": "line",
+                "symbol-spacing": 40,
+                "icon-image": "route-arrow",
+                "icon-size": 0.5,
+                "icon-allow-overlap": true,
+                "icon-ignore-placement": true,
+                "icon-rotation-alignment": "map",
+                "icon-keep-upright": false,
+              }}
+              paint={{ "icon-opacity": mode === "live" ? 0.6 : 1 }}
             />
           </GeoJSONSource>
         ) : null}
@@ -119,6 +216,26 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
             layout={{ "line-cap": "round", "line-join": "round" }}
           />
         </GeoJSONSource>
+        {mode === "fit" && gradeLines ? (
+          <GeoJSONSource id="grades" data={grades}>
+            <Layer
+              id="grades-line"
+              type="line"
+              paint={{ "line-color": ["get", "color"], "line-width": 5 }}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {mode === "fit" ? (
+          <GeoJSONSource id="highlight" data={highlightLine}>
+            <Layer
+              id="highlight-line"
+              type="line"
+              paint={{ "line-color": colors.text, "line-width": 12, "line-opacity": 0.35 }}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+            />
+          </GeoJSONSource>
+        ) : null}
         {mode === "fit" ? (
           <GeoJSONSource id="ends" data={ends}>
             <Layer
@@ -141,7 +258,33 @@ export function RideMap({ segments, mode, route, style, fitPadding, creditBottom
         ) : (
           <NativeUserLocation />
         )}
+        {mode === "fit" ? (
+          <GeoJSONSource id="marker" data={markerPoint}>
+            <Layer
+              id="marker-dot"
+              type="circle"
+              paint={{
+                "circle-radius": 8,
+                "circle-color": colors.text,
+                "circle-stroke-color": colors.bg,
+                "circle-stroke-width": 3,
+              }}
+            />
+          </GeoJSONSource>
+        ) : null}
       </Map>
+      {full ? (
+        <View style={[s.controls, { top: controlsInset.top, bottom: controlsInset.bottom }]} pointerEvents="box-none">
+          <View style={s.ctlGroup}>
+            <IconButton icon="plus" label="Zoom in" onPress={() => zoomBy(1)} />
+            <View style={s.ctlLine} />
+            <IconButton icon="minus" label="Zoom out" onPress={() => zoomBy(-1)} />
+          </View>
+          <View style={s.ctlGroup}>
+            <IconButton icon="fit-all" label="Show the whole track" onPress={() => fitAll()} />
+          </View>
+        </View>
+      ) : null}
       {/* OpenStreetMap licence requires a visible credit. */}
       <Text style={[s.credit, { bottom: creditBottom }]} pointerEvents="none">
         © OpenStreetMap
@@ -161,6 +304,9 @@ const useS = themed(() =>
   },
   empty: { alignItems: "center", justifyContent: "center", gap: 6 },
   emptyText: { color: colors.text2, fontSize: 14, fontWeight: "600" },
+  controls: { position: "absolute", right: 12, justifyContent: "center", gap: 12 },
+  ctlGroup: { backgroundColor: colors.surface + "F2", borderRadius: 24, overflow: "hidden" },
+  ctlLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: 8 },
   credit: {
     position: "absolute",
     right: 8,

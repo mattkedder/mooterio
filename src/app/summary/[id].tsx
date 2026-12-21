@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
@@ -17,7 +17,8 @@ import { averageSpeedMps } from '../../metrics/engine';
 import { elevationOf } from '../../metrics/elevation';
 import { rideKcal } from '../../metrics/stats';
 import { getWeightKg, useUnits } from '../../settings/store';
-import { ElevationChart } from '../../ui/ElevationChart';
+import { ElevationProfile } from '../../ui/ElevationProfile';
+import { useElevationMap } from '../../ui/useElevationMap';
 import { Body, Button, Icon, IconButton, ListGroup, ListItem, Stat } from '../../ui/components';
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, speedUnit, speedValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
@@ -39,6 +40,7 @@ export default function Summary() {
   const [uploading, setUploading] = useState(false);
   const segments = useTrack(ride?.id);
   const elev = useMemo(() => elevationOf(segments, 'gps'), [segments]);
+  const em = useElevationMap(segments, elev);
   const weightKg = useMemo(() => getWeightKg(), []);
   const gain = useMemo(() => loadProgress().byRide[rideId] ?? null, [rideId]);
   const newRecords = useMemo(() => records(counts(listSavedRides()).map(rideNumbers)).broken[rideId] ?? [], [rideId]);
@@ -47,6 +49,16 @@ export default function Summary() {
   const { height: winH } = useWindowDimensions();
   const mapH = Math.round(winH * 0.42);
   const [scrollY] = useState(() => new Animated.Value(0));
+  // View mode: the details sheet over a small map, or the map on its own, full screen.
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setFull(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [full]);
   // Status bar strip: see-through over the map, solid once the sheet slides under it.
   const scrimOpacity = scrollY.interpolate({
     inputRange: [0, Math.max(1, mapH - OVERLAP - insets.top)],
@@ -128,14 +140,21 @@ export default function Summary() {
       {/* The whole track, edge to edge under the status bar. */}
       <RideMap
         segments={segments}
+        {...em.map}
         mode="fit"
-        style={[s.map, { height: mapH }]}
-        fitPadding={{ top: insets.top + 72, right: 32, bottom: OVERLAP + 32, left: 32 }}
-        creditBottom={OVERLAP + 6}
+        style={[s.map, { height: full ? winH : mapH }]}
+        fitPadding={
+          full
+            ? { top: insets.top + 80, right: 76, bottom: insets.bottom + 48, left: 32 }
+            : { top: insets.top + 72, right: 32, bottom: OVERLAP + 32, left: 32 }
+        }
+        creditBottom={full ? insets.bottom + 6 : OVERLAP + 6}
+        full={full}
+        controlsInset={{ top: insets.top + 72, bottom: insets.bottom + 24 }}
       />
 
       <Animated.ScrollView
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, full && s.hidden]}
         contentContainerStyle={{ paddingTop: mapH - OVERLAP }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -146,8 +165,13 @@ export default function Summary() {
             <View style={s.round}>
               <IconButton icon="arrow-back" label="Back to stats" onPress={close} />
             </View>
-            <View style={s.round}>
-              <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+            <View style={s.right}>
+              <View style={s.round}>
+                <IconButton icon="maximize" label="Full map" onPress={() => setFull(true)} />
+              </View>
+              <View style={s.round}>
+                <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+              </View>
             </View>
           </View>
         </View>
@@ -200,7 +224,7 @@ export default function Summary() {
               unit={weightKg ? 'kcal' : undefined}
             />
           </View>
-          {elev ? <ElevationChart profile={elev.profile} units={units} /> : null}
+          {elev ? <ElevationProfile elev={elev} units={units} {...em.profile} /> : null}
 
           {newRecords.length ? (
             <View style={s.soft} accessible accessibilityLabel={`New personal record: ${newRecords.map((k) => RECORD_LABEL[k]).join(', ')}`}>
@@ -271,9 +295,17 @@ export default function Summary() {
         </View>
       </Animated.ScrollView>
 
-      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }]} pointerEvents="none" />
+      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }, full && s.hidden]} pointerEvents="none" />
 
-      <View style={[s.footer, { paddingBottom: insets.bottom + space.m }]}>
+      {full ? (
+        <View style={[s.top, { top: insets.top + space.s }]} pointerEvents="box-none">
+          <View style={s.round}>
+            <IconButton icon="minimize" label="Back to details" onPress={() => setFull(false)} />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[s.footer, { paddingBottom: insets.bottom + space.m }, full && s.hidden]}>
         <Button label="Done" icon="check" size="large" onPress={close} />
       </View>
     </View>
@@ -283,6 +315,8 @@ export default function Summary() {
 const useS = themed(() =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
+    hidden: { display: 'none' },
+    right: { flexDirection: 'row', gap: space.s },
     scroll: { padding: space.l, gap: space.l },
     map: { position: 'absolute', top: 0, left: 0, right: 0, borderRadius: 0, borderWidth: 0 },
     mapArea: { position: 'absolute', top: 0, left: 0, right: 0 },

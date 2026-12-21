@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Animated, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, Animated, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RideMap } from '../../map/RideMap';
 import { elevationOf } from '../../metrics/elevation';
 import { deleteRoute, getRoute, loadRoute, renameRoute, useActiveRouteId } from '../../route/routes';
 import { useUnits } from '../../settings/store';
 import { Body, Button, IconButton, Stat } from '../../ui/components';
-import { ElevationChart } from '../../ui/ElevationChart';
+import { ElevationProfile } from '../../ui/ElevationProfile';
+import { useElevationMap } from '../../ui/useElevationMap';
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
@@ -22,6 +23,8 @@ export default function RouteDetail() {
   const route = useMemo(() => getRoute(routeId), [routeId]);
   const prepared = useMemo(() => loadRoute(routeId), [routeId]);
   const elev = useMemo(() => (prepared ? elevationOf([prepared.points], 'map') : null), [prepared]);
+  const routeSegs = useMemo(() => (prepared ? [prepared.points] : []), [prepared]);
+  const em = useElevationMap(routeSegs, elev);
   const [name, setName] = useState(route?.name ?? '');
   const [activeId, setActiveId] = useActiveRouteId();
   const [units] = useUnits();
@@ -29,6 +32,16 @@ export default function RouteDetail() {
   const { height: winH } = useWindowDimensions();
   const mapH = Math.round(winH * 0.48);
   const [scrollY] = useState(() => new Animated.Value(0));
+  // View mode: the details sheet over a small map, or the map on its own, full screen.
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setFull(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [full]);
   const scrimOpacity = scrollY.interpolate({
     inputRange: [0, Math.max(1, mapH - OVERLAP - insets.top)],
     outputRange: [0.6, 1],
@@ -76,14 +89,22 @@ export default function RouteDetail() {
       <RideMap
         segments={[]}
         route={prepared.points}
+        highlight={em.map.highlight}
+        marker={em.map.marker}
         mode="fit"
-        style={[s.map, { height: mapH }]}
-        fitPadding={{ top: insets.top + 72, right: 32, bottom: OVERLAP + 32, left: 32 }}
-        creditBottom={OVERLAP + 6}
+        style={[s.map, { height: full ? winH : mapH }]}
+        fitPadding={
+          full
+            ? { top: insets.top + 80, right: 76, bottom: insets.bottom + 48, left: 32 }
+            : { top: insets.top + 72, right: 32, bottom: OVERLAP + 32, left: 32 }
+        }
+        creditBottom={full ? insets.bottom + 6 : OVERLAP + 6}
+        full={full}
+        controlsInset={{ top: insets.top + 72, bottom: insets.bottom + 24 }}
       />
 
       <Animated.ScrollView
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, full && s.hidden]}
         contentContainerStyle={{ paddingTop: mapH - OVERLAP }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -94,8 +115,13 @@ export default function RouteDetail() {
             <View style={s.round}>
               <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
             </View>
-            <View style={s.round}>
-              <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+            <View style={s.right}>
+              <View style={s.round}>
+                <IconButton icon="maximize" label="Full map" onPress={() => setFull(true)} />
+              </View>
+              <View style={s.round}>
+                <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+              </View>
             </View>
           </View>
         </View>
@@ -125,13 +151,21 @@ export default function RouteDetail() {
             <Stat label="Descent" value={elev ? ev(elev.summary.lossM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
             <Stat label="Highest" value={elev ? ev(elev.summary.maxM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
           </View>
-          {elev ? <ElevationChart profile={elev.profile} units={units} color={colors.route} /> : null}
+          {elev ? <ElevationProfile elev={elev} units={units} {...em.profile} /> : null}
         </View>
       </Animated.ScrollView>
 
-      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }]} pointerEvents="none" />
+      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }, full && s.hidden]} pointerEvents="none" />
 
-      <View style={[s.footer, { paddingBottom: insets.bottom + space.m }]}>
+      {full ? (
+        <View style={[s.top, { top: insets.top + space.s }]} pointerEvents="box-none">
+          <View style={s.round}>
+            <IconButton icon="minimize" label="Back to details" onPress={() => setFull(false)} />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[s.footer, { paddingBottom: insets.bottom + space.m }, full && s.hidden]}>
         {active ? (
           <>
             <Button label="Ride now" icon="navigation" size="large" onPress={() => router.navigate('/')} />
@@ -148,6 +182,8 @@ export default function RouteDetail() {
 const useS = themed(() =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
+    hidden: { display: 'none' },
+    right: { flexDirection: 'row', gap: space.s },
     scroll: { padding: space.l, gap: space.l },
     map: { position: 'absolute', top: 0, left: 0, right: 0, borderRadius: 0, borderWidth: 0 },
     mapArea: { position: 'absolute', top: 0, left: 0, right: 0 },

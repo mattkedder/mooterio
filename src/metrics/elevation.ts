@@ -1,4 +1,5 @@
 /** Elevation profile and climb from points with altitude. Pure functions. */
+import { findClimbs, gradeAt, gradeBreakdown, withGrade } from './climbs';
 
 export type AltPoint = { lat: number; lon: number; ele?: number | null; altitude?: number | null };
 export type ProfilePoint = { distM: number; eleM: number };
@@ -132,5 +133,17 @@ export function elevationOf(segments: AltPoint[][], kind: ElevationKind) {
       ? smooth(medianFilter(resample(raw, 10), 300), 60)
       : smooth(medianFilter(resample(raw, 20), 200), 60);
   const summary = summarize(profile, kind === 'gps' ? 5 : 4);
-  return summary ? { summary, profile: downsample(profile) } : null;
+  if (!summary) return null;
+  // Gradient over 100 m: shorter is mostly GPS noise, longer hides short steep ramps.
+  const graded = withGrade(profile, 100);
+  const chart = downsample(profile, 200).map((q) => ({ ...q, grade: gradeAt(graded, q.distM) }));
+  return {
+    summary,
+    profile: downsample(profile),
+    chart,
+    climbs: findClimbs(graded),
+    breakdown: gradeBreakdown(graded),
+  };
 }
+
+export type Elevation = NonNullable<ReturnType<typeof elevationOf>>;
