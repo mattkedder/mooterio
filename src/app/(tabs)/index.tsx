@@ -28,6 +28,9 @@ const GPS_PILL: Record<GpsQuality, string> = {
 };
 /** How far the sheet overlaps the bottom of the map. */
 const OVERLAP = 24;
+/** Demo build (screenshots): show the map at a fixed spot in BSD without asking for location. */
+const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+const DEMO_CENTER: [number, number] = [106.653, -6.3017];
 const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', fair: 'warning', weak: 'error' };
 
 export default function Home() {
@@ -174,19 +177,21 @@ export default function Home() {
       },
     ]);
 
-  const quality: GpsQuality = hasPermission ? gpsQuality(accuracy) : 'searching';
+  const showMap = hasPermission || DEMO;
+  const shownAccuracy = DEMO ? 4 : accuracy;
+  const quality: GpsQuality = showMap ? gpsQuality(shownAccuracy) : 'searching';
   const interrupted = ride !== null && serviceRunning === false;
 
-  const gpsText = hasPermission
-    ? `${GPS_PILL[quality]}${accuracy !== null && quality !== 'searching' ? ` · ±${Math.round(accuracy)} m` : ''}`
+  const gpsText = showMap
+    ? `${GPS_PILL[quality]}${shownAccuracy !== null && quality !== 'searching' ? ` · ±${Math.round(shownAccuracy)} m` : ''}`
     : null;
 
   return (
     <View style={s.root}>
       {/* Map behind everything, edge to edge under the status bar. */}
-      {hasPermission ? (
+      {showMap ? (
         <View style={[s.mapBox, { height: mapH }]}>
-          <MapPreview height={mapH} edge creditBottom={OVERLAP + 6} />
+          <MapPreview height={mapH} edge creditBottom={OVERLAP + 6} fixedCenter={DEMO ? DEMO_CENTER : undefined} />
         </View>
       ) : (
         <View style={[s.hero, { height: mapH, paddingTop: insets.top }]}>
@@ -210,10 +215,10 @@ export default function Home() {
         {/* Over the map: header scrolls away with it; without permission, tap to show the map. */}
         <Pressable
           style={[s.mapTap, { top: 0, height: mapH - OVERLAP }]}
-          onPress={hasPermission ? undefined : onShowMap}
-          disabled={!!hasPermission}
-          accessibilityRole={hasPermission ? undefined : 'button'}
-          accessibilityLabel={hasPermission ? undefined : 'Show map. Allows location access.'}
+          onPress={showMap ? undefined : onShowMap}
+          disabled={!!showMap}
+          accessibilityRole={showMap ? undefined : 'button'}
+          accessibilityLabel={showMap ? undefined : 'Show map. Allows location access.'}
         >
           <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
             <Wordmark size={28} />

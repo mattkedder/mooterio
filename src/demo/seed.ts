@@ -31,10 +31,10 @@ function rng(seed: number) {
 
 // [days ago, hour, minute, loop, title]
 const PLAN: [number, number, number, number, string?][] = [
-  [0, 5, 40, 5, 'Sunday Rumpin loop'],
+  [0, 5, 40, 5, 'Rumpin dawn loop'],
   [2, 6, 10, 0],
   [4, 5, 50, 2],
-  [6, 6, 30, 3, 'Saturday coffee ride'],
+  [6, 6, 30, 3, 'Coffee ride to Bintaro'],
   [8, 5, 45, 1],
   [10, 6, 0, 0],
   [13, 5, 30, 6, 'Long Tigaraksa ride'],
@@ -155,6 +155,6 @@ export function seedDemo() {
 
   // Saved routes and settings.
   for (const li of [6, 5]) saveRoute(LOOPS[li].name, 'planned', LOOPS[li].pts.map(([lat, lon, ele]) => ({ lat, lon, ele })));
-  setGoalM(75000);
+  setGoalM(60000);
   Storage.setItemSync('weightKg', '65');
 }

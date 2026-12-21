@@ -1,4 +1,4 @@
-import { Camera, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, themed, useTheme } from '../ui/theme';
 
@@ -12,7 +12,18 @@ export function useMapStyle(): string {
 }
 
 /** Small map following the rider's position. Needs location permission. */
-export function MapPreview({ height = 200, edge = false, creditBottom = 6 }: { height?: number; edge?: boolean; creditBottom?: number }) {
+export function MapPreview({
+  height = 200,
+  edge = false,
+  creditBottom = 6,
+  fixedCenter,
+}: {
+  height?: number;
+  edge?: boolean;
+  creditBottom?: number;
+  /** Demo screenshots: a fixed [lon, lat] with a position dot, instead of following GPS. */
+  fixedCenter?: [number, number];
+}) {
   const s = useS();
   const mapStyle = useMapStyle();
   return (
@@ -26,8 +37,24 @@ export function MapPreview({ height = 200, edge = false, creditBottom = 6 }: { h
         touchPitch={false}
         accessibilityLabel="Map of your current location"
       >
-        <Camera trackUserLocation="default" zoom={15} />
-        <NativeUserLocation />
+        {fixedCenter ? (
+          <>
+            <Camera center={fixedCenter} zoom={14.5} />
+            <GeoJSONSource id="here" data={{ type: 'Point', coordinates: fixedCenter }}>
+              <Layer id="here-halo" type="circle" paint={{ 'circle-radius': 22, 'circle-color': '#2F80ED', 'circle-opacity': 0.18 }} />
+              <Layer
+                id="here-dot"
+                type="circle"
+                paint={{ 'circle-radius': 8, 'circle-color': '#2F80ED', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 }}
+              />
+            </GeoJSONSource>
+          </>
+        ) : (
+          <>
+            <Camera trackUserLocation="default" zoom={15} />
+            <NativeUserLocation />
+          </>
+        )}
       </Map>
       {/* OpenStreetMap licence requires a visible credit. */}
       <Text style={[s.credit, { bottom: creditBottom }]} pointerEvents="none">
