@@ -11,7 +11,6 @@ import { useTrack } from '../map/useTrack';
 import { ARRIVED_M, NavBanner } from '../route/NavBanner';
 import { isOffRoute, navigate, type NavState } from '../route/route';
 import { loadRoute, useActiveRouteId } from '../route/routes';
-import { Wordmark } from '../ui/Brand';
 import { averageSpeedMps } from '../metrics/engine';
 import { finishRide, pauseRide, resumeRide } from '../recording/rideService';
 import { useUnits } from '../settings/store';
@@ -99,6 +98,9 @@ export default function RideScreen() {
   const interrupted = serviceRunning === false;
   const quality = gpsQuality(m.lastAccuracyM);
   const batteryPct = battery >= 0 ? Math.round(battery * 100) : null;
+  // Portrait and full-screen map draw edge to edge; landscape keeps the padded layout.
+  const edgeless = mapFull || !landscape;
+  const mapH = Math.round(height * 0.34);
 
   const onPin = () => {
     if (!ride || !fix) {
@@ -173,7 +175,7 @@ export default function RideScreen() {
     paused || interrupted ? (
       <View style={[s.banner, interrupted && { backgroundColor: colors.error }]}>
         <Icon name={interrupted ? 'error-outline' : 'pause'} size={20} color={colors.onPrimary} />
-        <Text style={s.bannerText}>{interrupted ? 'STOPPED' : 'PAUSED'}</Text>
+        <Text style={s.bannerText}>{interrupted ? 'Recording stopped' : 'Paused'}</Text>
       </View>
     ) : null;
   const navView = route ? <NavBanner nav={nav.state} off={nav.off} units={units} /> : null;
@@ -187,15 +189,15 @@ export default function RideScreen() {
   );
   const metricsView = (
     <View style={s.grid}>
-      <Metric label="DISTANCE" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
-      <Metric label="RIDE TIME" value={duration(ride.movingMs)} />
-      <Metric label="AVG SPEED" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-      <Metric label="MAX SPEED" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+      <Metric label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
+      <Metric label="Ride time" value={duration(ride.movingMs)} />
+      <Metric label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+      <Metric label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
     </View>
   );
   const mapView = (
-    <View style={mapFull ? s.mapFull : landscape ? s.mapLand : s.map}>
-      <RideMap segments={segments} route={route?.points} mode="live" style={mapFull ? s.mapEdge : s.mapFill} />
+    <View style={mapFull ? s.mapFull : landscape ? s.mapLand : [s.mapTop, { height: mapH }]}>
+      <RideMap segments={segments} route={route?.points} mode="live" style={edgeless ? s.mapEdge : s.mapFill} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={mapFull ? 'Make map small' : 'Show map full screen'}
@@ -203,7 +205,7 @@ export default function RideScreen() {
         hitSlop={8}
         style={({ pressed }) => [
           s.mapToggle,
-          mapFull && { top: insets.top + space.s, right: insets.right + space.s },
+          edgeless && { top: insets.top + space.s, right: insets.right + space.s },
           pressed && { opacity: 0.6 },
         ]}
       >
@@ -247,16 +249,7 @@ export default function RideScreen() {
   return (
     // Full-screen map: edge to edge (under the status and navigation bars); only the
     // floating controls keep to the safe area.
-    <SafeAreaView style={mapFull ? s.rootFull : s.root} edges={mapFull ? [] : undefined}>
-      {landscape || mapFull ? null : (
-        <>
-          <View style={s.status}>
-            <Wordmark size={26} />
-            {statusIcons}
-          </View>
-          {bannerView}
-        </>
-      )}
+    <SafeAreaView style={edgeless ? s.rootFull : s.root} edges={edgeless ? [] : undefined}>
 
       {mapFull ? (
         <View style={s.fullWrap}>
@@ -277,7 +270,7 @@ export default function RideScreen() {
               <Text style={s.fullSub}>
                 {distanceValue(ride.distanceM, units)} {distanceUnit(units)} · {duration(ride.movingMs)}
               </Text>
-              {paused || interrupted ? <Text style={[s.fullSub, { color: colors.warning }]}>{interrupted ? 'STOPPED' : 'PAUSED'}</Text> : null}
+              {paused || interrupted ? <Text style={[s.fullSub, { color: colors.warning }]}>{interrupted ? 'Stopped' : 'Paused'}</Text> : null}
             </View>
           </View>
           {lockOverlay}
@@ -299,12 +292,12 @@ export default function RideScreen() {
             {speedView}
             <View style={s.landStats}>
               <View style={s.landStatRow}>
-                <Stat label="DISTANCE" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
-                <Stat label="RIDE TIME" value={duration(ride.movingMs)} />
+                <Stat label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
+                <Stat label="Ride time" value={duration(ride.movingMs)} />
               </View>
               <View style={s.landStatRow}>
-                <Stat label="AVG SPEED" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-                <Stat label="MAX SPEED" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+                <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+                <Stat label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
               </View>
             </View>
           </View>
@@ -317,13 +310,24 @@ export default function RideScreen() {
         </View>
       ) : (
         <>
-          {navView}
-          {speedView}
-          <Text style={s.speedLabel}>CURRENT SPEED</Text>
-          {metricsView}
+          {/* Map on top, edge to edge (where Home's map is), numbers on a sheet below. */}
           {mapView}
+          <View style={[s.scrimTop, { height: insets.top }]} pointerEvents="none" />
+          <View
+            style={[s.floatTop, { top: insets.top + space.s, left: insets.left + space.l, right: insets.right + space.l + 56 }]}
+            pointerEvents="box-none"
+          >
+            <View style={s.statusBox}>{statusIcons}</View>
+            {bannerView}
+            {navView ? <View style={s.fullNav}>{navView}</View> : null}
+          </View>
+          <View style={[s.sheet, { top: mapH - SHEET_OVERLAP, paddingBottom: insets.bottom + 64 + space.l * 2 }]}>
+            {speedView}
+            <Text style={s.speedLabel}>Current speed</Text>
+            {metricsView}
+          </View>
           {lockOverlay}
-          <View style={s.actions}>
+          <View style={[s.actions, s.actionsFloat, { bottom: insets.bottom + space.m }]}>
             {locked ? (
               <View style={s.lockedHint}>
                 <Text style={s.lockedText}>{unlockHint ? 'Hold the lock to unlock' : 'Screen locked'}</Text>
@@ -351,6 +355,9 @@ export default function RideScreen() {
   );
 }
 
+/** How far the sheet overlaps the bottom of the map. */
+const SHEET_OVERLAP = 24;
+
 const useS = themed(() =>
   StyleSheet.create({
     toast: {
@@ -360,12 +367,12 @@ const useS = themed(() =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.fill,
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 24,
     },
-    toastText: { color: colors.onPrimary, fontSize: 17, fontWeight: '800' },
+    toastText: { color: colors.onFill, fontSize: 17, fontWeight: '800' },
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.l },
   status: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.m },
   statusRight: { flexDirection: 'row', alignItems: 'center', gap: space.l },
@@ -380,8 +387,8 @@ const useS = themed(() =>
     justifyContent: 'center',
     gap: 6,
   },
-  bannerText: { color: colors.onPrimary, fontWeight: '800', letterSpacing: 1 },
-  speedBox: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', marginTop: space.m },
+  bannerText: { color: colors.onPrimary, fontWeight: '800' },
+  speedBox: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
   speed: {
     color: colors.text,
     fontSize: 120,
@@ -393,7 +400,23 @@ const useS = themed(() =>
   },
   speedSmall: { fontSize: 84, lineHeight: 92 },
   speedUnit: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 22, marginLeft: 8 },
-  speedLabel: { color: colors.text2, textAlign: 'center', fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  speedLabel: { color: colors.text2, textAlign: 'center', fontSize: 15, fontWeight: '600', marginTop: -space.s },
+  mapTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg + '99' },
+  floatTop: { position: 'absolute', gap: space.s, alignItems: 'flex-start' },
+  statusBox: { backgroundColor: colors.surface + 'EE', borderRadius: 20, paddingHorizontal: space.m, paddingVertical: 6 },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: space.l,
+    paddingTop: space.m,
+  },
+  actionsFloat: { position: 'absolute', left: space.l, right: space.l, paddingVertical: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.l },
   map: { flex: 1, minHeight: 120, marginTop: space.m },
   mapFill: { flex: 1 },

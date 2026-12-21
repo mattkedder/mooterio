@@ -39,7 +39,9 @@ export default function BatteryScreen() {
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={s.scroll}>
-        <Icon name={fixed ? 'battery-full' : 'battery-alert'} size={48} color={fixed ? colors.primary : colors.warning} />
+        <View style={[s.iconCircle, { backgroundColor: fixed ? colors.soft : colors.warning + '22' }]}>
+          <Icon name={fixed ? 'battery-full' : 'battery-alert'} size={40} color={fixed ? colors.onSoft : colors.warning} />
+        </View>
         <Title>{fixed ? 'All set' : 'Turn off battery saving'}</Title>
         {fixed ? (
           <Body>Rides keep recording with the screen off.</Body>
@@ -77,6 +79,7 @@ const useS = themed(() =>
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: space.l, gap: space.l, paddingTop: space.xl },
   step: { flexDirection: 'row', gap: space.m },
+  iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
   stepNum: { color: colors.primary, fontSize: 17, fontWeight: '800', width: 18 },
   footer: { padding: space.l, gap: space.m },
 })

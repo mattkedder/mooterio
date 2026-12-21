@@ -9,7 +9,7 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMapStyle } from "../../map/MapPreview";
 import { trackGeoJSON } from "../../map/track";
 import { planRoute, type BikeProfile } from "../../route/brouter";
@@ -18,7 +18,7 @@ import { saveRoute } from "../../route/routes";
 import { useUnits } from "../../settings/store";
 import { Button, Icon, IconButton } from "../../ui/components";
 import { distanceUnit, distanceValue } from "../../ui/format";
-import { colors, radius, space, themed } from "../../ui/theme";
+import { colors, space, themed } from "../../ui/theme";
 import { showDialog } from "../../ui/Dialog";
 
 const PROFILES: {
@@ -32,6 +32,8 @@ const PROFILES: {
 
 export default function PlanRoute() {
   const s = useS();
+  const insets = useSafeAreaInsets();
+  const dock = { paddingBottom: insets.bottom + space.l };
   const mapStyle = useMapStyle();
   const [units] = useUnits();
   const [dest, setDest] = useState<LatLon | null>(null);
@@ -153,7 +155,7 @@ export default function PlanRoute() {
           />
         </GeoJSONSource>
       </Map>
-      <SafeAreaView style={s.overlay} pointerEvents="box-none">
+      <SafeAreaView style={s.overlay} edges={["top", "left", "right"]} pointerEvents="box-none">
         <View style={s.top}>
           <View style={s.round}>
             <IconButton
@@ -175,12 +177,12 @@ export default function PlanRoute() {
                 <Icon
                   name={p.icon}
                   size={18}
-                  color={profile === p.id ? colors.onPrimary : colors.text}
+                  color={profile === p.id ? colors.onFill : colors.text}
                 />
                 <Text
                   style={[
                     s.chipText,
-                    profile === p.id && { color: colors.onPrimary },
+                    profile === p.id && { color: colors.onFill },
                   ]}
                 >
                   {p.label}
@@ -195,11 +197,11 @@ export default function PlanRoute() {
             © OpenStreetMap · BRouter
           </Text>
           {busy ? (
-            <View style={s.card}>
+            <View style={[s.card, dock]}>
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : route ? (
-            <View style={s.card}>
+            <View style={[s.card, dock]}>
               <View style={s.distanceRow}>
                 <Icon name="route" color={colors.route} />
                 <Text style={s.distance}>
@@ -214,7 +216,7 @@ export default function PlanRoute() {
               />
             </View>
           ) : (
-            <View style={[s.card, s.hint]}>
+            <View style={[s.card, s.hint, dock]}>
               <Icon name="map-pin" color={colors.primary} />
               <Text style={s.hintText}>Hold the map to set a destination</Text>
             </View>
@@ -235,10 +237,10 @@ const useS = themed(() =>
     justifyContent: "space-between",
     padding: space.m,
   },
-  round: { backgroundColor: colors.surface, borderRadius: 999 },
+  round: { backgroundColor: colors.surface + "EE", borderRadius: 999 },
   chips: {
     flexDirection: "row",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surface + "EE",
     borderRadius: 999,
     padding: 4,
     gap: 4,
@@ -251,16 +253,16 @@ const useS = themed(() =>
     paddingVertical: 8,
     borderRadius: 999,
   },
-  chipOn: { backgroundColor: colors.primary },
+  chipOn: { backgroundColor: colors.fill },
   chipText: { color: colors.text, fontWeight: "700", fontSize: 15 },
-  bottom: { padding: space.l, paddingBottom: space.xl },
+  bottom: {},
+  // Docked sheet, edge to edge at the bottom (its padding keeps clear of the navigation bar).
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: space.l,
     gap: space.m,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   hint: { flexDirection: "row", alignItems: "center" },
   hintText: { color: colors.text, fontSize: 16, fontWeight: "600", flex: 1 },
@@ -269,6 +271,7 @@ const useS = themed(() =>
   credit: {
     alignSelf: "flex-end",
     marginBottom: space.s,
+    marginRight: space.s,
     color: colors.text2,
     fontSize: 10,
     backgroundColor: colors.surface + 'E6',
