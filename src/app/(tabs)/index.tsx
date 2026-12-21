@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Wordmark } from '../../ui/Brand';
 import { isBatteryOptimized } from '../../battery/battery';
@@ -55,6 +55,13 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const mapH = Math.round(winH * 0.42);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  // Status bar strip: see-through over the map, solid once the sheet slides under it.
+  const scrimOpacity = scrollY.interpolate({
+    inputRange: [0, Math.max(1, mapH - OVERLAP - insets.top)],
+    outputRange: [0.6, 1],
+    extrapolate: 'clamp',
+  });
 
   /** Opens the ride screen at most once per visit to Home. */
   const openRide = useCallback(() => {
@@ -193,15 +200,30 @@ export default function Home() {
         </View>
       )}
 
-      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: mapH - OVERLAP }} showsVerticalScrollIndicator={false}>
-        {!hasPermission ? (
-          <Pressable
-            style={[s.mapTap, { top: 0, height: mapH - OVERLAP }]}
-            onPress={onShowMap}
-            accessibilityRole="button"
-            accessibilityLabel="Show map. Allows location access."
-          />
-        ) : null}
+      <Animated.ScrollView
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={{ paddingTop: mapH - OVERLAP }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+      >
+        {/* Over the map: header scrolls away with it; without permission, tap to show the map. */}
+        <Pressable
+          style={[s.mapTap, { top: 0, height: mapH - OVERLAP }]}
+          onPress={hasPermission ? undefined : onShowMap}
+          disabled={!!hasPermission}
+          accessibilityRole={hasPermission ? undefined : 'button'}
+          accessibilityLabel={hasPermission ? undefined : 'Show map. Allows location access.'}
+        >
+          <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
+            <Wordmark size={28} />
+            {gpsText ? (
+              <View style={s.pillBox}>
+                <StatusPill tone={GPS_TONE[quality]} text={gpsText} />
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
         <View style={[s.sheet, { minHeight: winH - mapH + OVERLAP }]}>
           <View style={s.grabber} />
 
@@ -274,18 +296,9 @@ export default function Home() {
             </ListGroup>
           ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {/* Status bar scrim and floating header stay on top of the map and the sheet. */}
-      <View style={[s.scrim, { height: insets.top }]} pointerEvents="none" />
-      <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
-        <Wordmark size={28} />
-        {gpsText ? (
-          <View style={s.pillBox}>
-            <StatusPill tone={GPS_TONE[quality]} text={gpsText} />
-          </View>
-        ) : null}
-      </View>
+      <Animated.View style={[s.scrim, { height: insets.top, opacity: scrimOpacity }]} pointerEvents="none" />
     </View>
   );
 }
@@ -328,7 +341,7 @@ const useS = themed(() =>
     pressed: { opacity: 0.7 },
     quickLabel: { color: colors.text2, fontSize: 14 },
     quickValue: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 2 },
-    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg + '99' },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
     header: {
       position: 'absolute',
       left: space.l,

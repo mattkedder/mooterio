@@ -13,10 +13,15 @@ type Props = {
   /** preview: small and still. full: pan and zoom, with your position. */
   mode: 'preview' | 'full';
   style?: StyleProp<ViewStyle>;
+  /** Edge to edge: no rounded corners or border. */
+  edge?: boolean;
+  /** Extra room around the squares when fitting the view (e.g. under a header or sheet). */
+  padding?: { top: number; right: number; bottom: number; left: number };
+  creditBottom?: number;
 };
 
 /** Map of every explored square, with the max square outlined. */
-export function ExploreMap({ tiles, square, mode, style }: Props) {
+export function ExploreMap({ tiles, square, mode, style, edge, padding, creditBottom = 6 }: Props) {
   const s = useS();
   const mapStyle = useMapStyle();
   const squares = useMemo(() => squaresGeoJSON(tiles), [tiles]);
@@ -42,7 +47,7 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
 
   if (!bounds && still) {
     return (
-      <View style={[s.root, s.empty, style]} accessible accessibilityLabel="No explored squares yet">
+      <View style={[s.root, edge && s.edge, s.empty, style]} accessible accessibilityLabel="No explored squares yet">
         <Icon name="grid" size={28} color={colors.text2} />
         <Text style={s.emptyText}>Ride to uncover the map</Text>
       </View>
@@ -50,7 +55,7 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
   }
 
   return (
-    <View style={[s.root, style]} pointerEvents={still ? 'none' : 'auto'}>
+    <View style={[s.root, edge && s.edge, style]} pointerEvents={still ? 'none' : 'auto'}>
       <Map
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
@@ -63,12 +68,12 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
         accessibilityLabel={`Map of ${tiles.length} explored squares`}
       >
         {bounds ? (
-          <Camera initialViewState={{ bounds, padding: { top: 24, right: 24, bottom: 24, left: 24 } }} />
+          <Camera initialViewState={{ bounds, padding: padding ?? { top: 24, right: 24, bottom: 24, left: 24 } }} />
         ) : (
           <Camera trackUserLocation="default" zoom={12} />
         )}
         <GeoJSONSource id="squares" data={squares}>
-          <Layer id="squares-fill" type="fill" paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.35, 'fill-antialias': false }} />
+          <Layer id="squares-fill" type="fill" paint={{ 'fill-color': colors.fill, 'fill-opacity': 0.4, 'fill-antialias': false }} />
         </GeoJSONSource>
         <GeoJSONSource id="max-square" data={box}>
           <Layer id="max-square-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 3 }} />
@@ -76,7 +81,7 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
         {still ? null : <NativeUserLocation />}
       </Map>
       {/* OpenStreetMap licence requires a visible credit. */}
-      <Text style={s.credit} pointerEvents="none">
+      <Text style={[s.credit, { bottom: creditBottom }]} pointerEvents="none">
         © OpenStreetMap
       </Text>
     </View>
@@ -86,6 +91,7 @@ export function ExploreMap({ tiles, square, mode, style }: Props) {
 const useS = themed(() =>
   StyleSheet.create({
     root: { borderRadius: radius.l, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+    edge: { borderRadius: 0, borderWidth: 0 },
     empty: { alignItems: 'center', justifyContent: 'center', gap: 6 },
     emptyText: { color: colors.text2, fontSize: 14, fontWeight: '600' },
     credit: {
