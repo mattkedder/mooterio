@@ -74,7 +74,8 @@ export default function Stats() {
   const fmtDist = (m: number) => (m > 0 ? distanceValue(m, units) : '0');
 
   const change =
-    week.previous.distanceM > 0
+    // Compare only once this week has a ride: "-100%" on a fresh Monday is just noise.
+    week.previous.distanceM > 0 && week.current.distanceM > 0
       ? Math.round(((week.current.distanceM - week.previous.distanceM) / week.previous.distanceM) * 100)
       : null;
 
@@ -87,7 +88,7 @@ export default function Stats() {
       {/* This week + chart */}
       <View style={s.card}>
         <View style={s.cardTop}>
-          <Text style={s.cardLabel}>THIS WEEK</Text>
+          <Text style={s.cardLabel}>This week</Text>
           <View style={s.toggle} accessibilityRole="tablist">
             {(['week', 'weeks'] as Mode[]).map((m) => (
               <Pressable
@@ -100,7 +101,7 @@ export default function Stats() {
                 accessibilityState={{ selected: mode === m }}
                 style={[s.toggleItem, mode === m && s.toggleOn]}
               >
-                <Text style={[s.toggleText, mode === m && { color: colors.onPrimary }]}>{m === 'week' ? '7 days' : '8 weeks'}</Text>
+                <Text style={[s.toggleText, mode === m && { color: colors.onFill }]}>{m === 'week' ? '7 days' : '8 weeks'}</Text>
               </Pressable>
             ))}
           </View>
@@ -135,9 +136,9 @@ export default function Stats() {
       <SectionLabel>Consistency</SectionLabel>
       <View style={s.card}>
         <View style={s.statRow}>
-          <Stat label="STREAK" value={String(cons.streak)} unit={cons.streak === 1 ? 'week' : 'weeks'} />
-          <Stat label="BEST STREAK" value={String(cons.bestStreak)} unit={cons.bestStreak === 1 ? 'week' : 'weeks'} />
-          <Stat label="LAST 8 WEEKS" value={`${cons.activeWeeks}/8`} unit="active" />
+          <Stat label="Streak" value={String(cons.streak)} unit={cons.streak === 1 ? 'week' : 'weeks'} />
+          <Stat label="Best streak" value={String(cons.bestStreak)} unit={cons.bestStreak === 1 ? 'week' : 'weeks'} />
+          <Stat label="Last 8 weeks" value={`${cons.activeWeeks}/8`} unit="active" />
         </View>
       </View>
 
@@ -177,14 +178,14 @@ export default function Stats() {
       <SectionLabel>All time</SectionLabel>
       <View style={s.card}>
         <View style={s.statRow}>
-          <Stat label="DISTANCE" value={distanceValue(all.distanceM, units)} unit={distanceUnit(units)} />
-          <Stat label="RIDES" value={String(all.rides)} />
-          <Stat label="TIME" value={duration(all.movingMs)} />
+          <Stat label="Distance" value={distanceValue(all.distanceM, units)} unit={distanceUnit(units)} />
+          <Stat label="Rides" value={String(all.rides)} />
+          <Stat label="Time" value={duration(all.movingMs)} />
         </View>
         <View style={s.statRow}>
-          <Stat label="LONGEST" value={distanceValue(all.longestM, units)} unit={distanceUnit(units)} />
-          <Stat label="TOP SPEED" value={speedValue(all.maxSpeedMps || null, units)} unit={speedUnit(units)} />
-          <Stat label="CALORIES" value={all.kcal !== null ? Math.round(all.kcal).toLocaleString() : '—'} unit="kcal" />
+          <Stat label="Longest" value={distanceValue(all.longestM, units)} unit={distanceUnit(units)} />
+          <Stat label="Top speed" value={speedValue(all.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+          <Stat label="Calories" value={all.kcal !== null ? Math.round(all.kcal).toLocaleString() : '—'} unit="kcal" />
         </View>
       </View>
 
@@ -217,6 +218,9 @@ export default function Stats() {
               accessibilityRole="button"
               accessibilityLabel={`${item.title}, ${distanceValue(item.distanceM, units)} ${distanceUnit(units)}`}
             >
+              <View style={s.itemIcon}>
+                <Icon name="directions-bike" size={22} color={colors.onSoft} />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.itemTitle} numberOfLines={1}>
                   {item.title}
@@ -242,21 +246,19 @@ export default function Stats() {
 const useS = themed(() =>
   StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  dash: { gap: space.m, paddingBottom: space.xs },
+  dash: { gap: space.m, paddingBottom: space.xs, paddingTop: space.s },
   list: { padding: space.l, gap: space.s, paddingBottom: space.xl * 2 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.m,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.l,
     padding: space.l,
     gap: space.m,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardLabel: { color: colors.text2, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
+  cardLabel: { color: colors.text2, fontSize: 15, fontWeight: '600' },
   toggle: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 999, padding: 3 },
   toggleItem: { paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999 },
-  toggleOn: { backgroundColor: colors.primary },
+  toggleOn: { backgroundColor: colors.fill },
   toggleText: { color: colors.text2, fontSize: 13, fontWeight: '700' },
   bigRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   big: { color: colors.text, fontSize: 44, fontWeight: '900', fontStyle: 'italic' },
@@ -269,12 +271,11 @@ const useS = themed(() =>
     alignItems: 'center',
     gap: space.m,
     backgroundColor: colors.surface,
-    borderRadius: radius.m,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.l,
+    borderRadius: radius.l,
+    padding: space.m,
     minHeight: 72,
   },
+  itemIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   itemDate: { color: colors.text2, fontSize: 13 },
   itemDistance: { color: colors.text, fontSize: 20, fontWeight: '800', fontStyle: 'italic' },
