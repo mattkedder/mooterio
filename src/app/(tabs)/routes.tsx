@@ -106,7 +106,7 @@ export default function Routes() {
 
         {starters.length ? (
           <>
-            <SectionLabel>Try a route · BSD & Bintaro</SectionLabel>
+            <SectionLabel>Try a route</SectionLabel>
             <ListGroup>
               {starters.map((r) => (
                 <ListItem
