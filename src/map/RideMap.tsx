@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { Icon, IconButton } from "../ui/components";
 import { colors, radius, themed } from '../ui/theme';
-import { useMapStyle } from "./MapPreview";
+import { useMapStyle } from "./mapStyle";
 import { endpointsGeoJSON, trackBounds, trackGeoJSON } from "./track";
 
 type Point = { lat: number; lon: number };

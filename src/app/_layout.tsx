@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../db/database';
+import { identifyMapRequests } from '../map/mapStyle';
 import { Intro } from '../ui/Brand';
 import { DialogHost } from '../ui/Dialog';
 import {
@@ -24,6 +25,9 @@ if (process.env.EXPO_PUBLIC_DEMO === '1') {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('../demo/seed').seedDemo();
 }
+
+// Before any map loads.
+identifyMapRequests();
 
 // Keep the native splash until the first frame, then hand over to the animated intro.
 SplashScreen.preventAutoHideAsync().catch(() => {});

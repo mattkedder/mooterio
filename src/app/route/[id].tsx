@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Animated, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { deleteOfflineMap } from '../../map/offlineMaps';
+import { OfflineMapRow } from '../../map/OfflineMapRow';
 import { RideMap } from '../../map/RideMap';
 import { elevationOf } from '../../metrics/elevation';
 import { deleteRoute, getRoute, loadRoute, renameRoute, useActiveRouteId } from '../../route/routes';
@@ -76,6 +78,7 @@ export default function RouteDetail() {
         text: 'Delete route',
         style: 'destructive',
         onPress: () => {
+          deleteOfflineMap(route.id).catch(() => {});
           deleteRoute(route.id);
           router.back();
         },
@@ -151,6 +154,7 @@ export default function RouteDetail() {
             <Stat label="Descent" value={elev ? ev(elev.summary.lossM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
             <Stat label="Highest" value={elev ? ev(elev.summary.maxM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
           </View>
+          <OfflineMapRow routeId={route.id} points={prepared.points} />
           {elev ? <ElevationProfile elev={elev} units={units} {...em.profile} /> : null}
         </View>
       </Animated.ScrollView>

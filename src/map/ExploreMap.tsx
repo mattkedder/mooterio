@@ -5,7 +5,7 @@ import { TILE_DEG, type MaxSquare } from '../explore/engine';
 import { rectPolygon, squaresBounds, squaresGeoJSON } from './squares';
 import { Icon } from '../ui/components';
 import { colors, radius, themed } from '../ui/theme';
-import { useMapStyle } from './MapPreview';
+import { useMapStyle } from './mapStyle';
 
 type Props = {
   tiles: string[];

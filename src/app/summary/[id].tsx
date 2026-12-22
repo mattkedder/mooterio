@@ -10,6 +10,7 @@ import { loadProgress } from '../../explore/store';
 import { counts, RECORD_LABEL, records } from '../../metrics/progress';
 import { rideNumbers } from '../../metrics/rideNumbers';
 import { activityUrl, uploadedActivityId, uploadRideToStrava, useStravaAthlete } from '../../connect/strava';
+import { SAMPLE_ID, SAMPLE_RIDE, SAMPLE_TRACK } from '../../sample/sampleRide';
 import { shareRideGpx } from '../../gpx/share';
 import { RideMap } from '../../map/RideMap';
 import { useTrack } from '../../map/useTrack';
@@ -31,20 +32,23 @@ export default function Summary() {
   const s = useS();
   const { id } = useLocalSearchParams<{ id: string }>();
   const rideId = Number(id);
-  const ride = useMemo(() => getRide(rideId), [rideId]);
+  // The sample ride is not in the database: nothing about it can be edited, shared or counted.
+  const sample = id === SAMPLE_ID;
+  const ride = useMemo(() => (sample ? SAMPLE_RIDE : getRide(rideId)), [sample, rideId]);
   const [units] = useUnits();
   const [title, setTitle] = useState(ride?.title ?? '');
   const [sharing, setSharing] = useState(false);
   const [athlete] = useStravaAthlete();
   const [stravaId, setStravaId] = useState(() => uploadedActivityId(rideId));
   const [uploading, setUploading] = useState(false);
-  const segments = useTrack(ride?.id);
+  const recorded = useTrack(sample ? null : ride?.id);
+  const segments = sample ? SAMPLE_TRACK : recorded;
   const elev = useMemo(() => elevationOf(segments, 'gps'), [segments]);
   const em = useElevationMap(segments, elev);
   const weightKg = useMemo(() => getWeightKg(), []);
   const gain = useMemo(() => loadProgress().byRide[rideId] ?? null, [rideId]);
   const newRecords = useMemo(() => records(counts(listSavedRides()).map(rideNumbers)).broken[rideId] ?? [], [rideId]);
-  const cleanMax = useMemo(() => (ride ? rideNumbers(ride).maxSpeedMps : 0), [ride]);
+  const cleanMax = useMemo(() => (sample ? SAMPLE_RIDE.maxSpeedMps : ride ? rideNumbers(ride).maxSpeedMps : 0), [sample, ride]);
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const mapH = Math.round(winH * 0.42);
@@ -169,19 +173,22 @@ export default function Summary() {
               <View style={s.round}>
                 <IconButton icon="maximize" label="Full map" onPress={() => setFull(true)} />
               </View>
-              <View style={s.round}>
-                <IconButton icon="more-vert" label="More options" onPress={onMenu} />
-              </View>
+              {sample ? null : (
+                <View style={s.round}>
+                  <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+                </View>
+              )}
             </View>
           </View>
         </View>
 
-        <View style={[s.sheet, { minHeight: winH - mapH + OVERLAP }]}>
+        <View style={[s.sheet, { minHeight: winH - mapH + OVERLAP, paddingBottom: insets.bottom + 120 }]}>
           <View style={s.grabber} />
 
           <View style={s.meta}>
             <TextInput
               value={title}
+              editable={!sample}
               onChangeText={setTitle}
               onEndEditing={() => renameRide(ride.id, title)}
               style={s.title}
@@ -190,9 +197,9 @@ export default function Summary() {
               maxLength={60}
             />
             <View style={s.savedRow}>
-              <Icon name="check-circle" size={16} color={colors.primary} />
+              <Icon name={sample ? 'info-outline' : 'check-circle'} size={16} color={colors.primary} />
               <Text style={s.date}>
-                {rideDate(ride.startedAt)} · {duration(elapsed)} total
+                {sample ? 'Sample ride · not counted in your stats' : `${rideDate(ride.startedAt)} · ${duration(elapsed)} total`}
               </Text>
             </View>
           </View>
@@ -279,6 +286,7 @@ export default function Summary() {
             </ListGroup>
           ) : null}
 
+          {sample ? null : (
           <ListGroup>
             <ListItem icon="share" label="Share image" onPress={() => router.push(`/share/${ride.id}`)} />
             <ListItem
@@ -292,6 +300,7 @@ export default function Summary() {
             <ListItem icon="file-download" label="Upload to Komoot" logo="komoot" value="Save & open" onPress={onKomoot} />
             <ListItem icon="file-download" label="Export GPX" value={sharing ? '…' : undefined} onPress={onShare} />
           </ListGroup>
+          )}
         </View>
       </Animated.ScrollView>
 
@@ -327,7 +336,6 @@ const useS = themed(() =>
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       paddingHorizontal: space.l,
-      paddingBottom: 120,
       gap: space.l,
     },
     grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.s },

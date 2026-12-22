@@ -10,6 +10,7 @@ import { ensurePermissions, finishRide, resumeRide, startRide } from '../../reco
 import { getRoute, useActiveRouteId } from '../../route/routes';
 import { getGoalM, useUnits } from '../../settings/store';
 import { listSavedRides } from '../../db/rides';
+import { SAMPLE_ID, SAMPLE_RIDE } from '../../sample/sampleRide';
 import { consistency, goalProgress } from '../../metrics/progress';
 import { levelOf } from '../../explore/engine';
 import { useProgress } from '../../explore/store';
@@ -255,13 +256,12 @@ export default function Home() {
             <View style={s.quick}>
               <Pressable
                 style={({ pressed }) => [s.quickItem, pressed && s.pressed]}
-                disabled={!week.last}
-                onPress={() => week.last && router.push(`/summary/${week.last.id}`)}
+                onPress={() => router.push(`/summary/${week.last?.id ?? SAMPLE_ID}`)}
                 accessibilityRole="button"
               >
-                <Text style={s.quickLabel}>Last ride</Text>
+                <Text style={s.quickLabel}>{week.last ? 'Last ride' : 'Sample ride'}</Text>
                 <Text style={s.quickValue}>
-                  {week.last ? `${distanceValue(week.last.distanceM, units)} ${distanceUnit(units)}` : '—'}
+                  {distanceValue((week.last ?? SAMPLE_RIDE).distanceM, units)} {distanceUnit(units)}
                 </Text>
               </Pressable>
               <Pressable

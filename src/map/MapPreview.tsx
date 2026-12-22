@@ -1,15 +1,7 @@
 import { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, themed, useTheme } from '../ui/theme';
-
-/** Free vector tiles from OpenFreeMap (OpenStreetMap data). No API key. */
-export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
-export const MAP_STYLE_URL_LIGHT = 'https://tiles.openfreemap.org/styles/bright';
-
-/** Map style matching the app theme. */
-export function useMapStyle(): string {
-  return useTheme().name === 'light' ? MAP_STYLE_URL_LIGHT : MAP_STYLE_URL;
-}
+import { colors, radius, themed } from '../ui/theme';
+import { useMapStyle } from './mapStyle';
 
 /** Small map following the rider's position. Needs location permission. */
 export function MapPreview({

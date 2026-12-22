@@ -10,7 +10,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useMapStyle } from "../../map/MapPreview";
+import { useMapStyle } from "../../map/mapStyle";
 import { trackGeoJSON } from "../../map/track";
 import { planRoute, type BikeProfile } from "../../route/brouter";
 import type { LatLon } from "../../route/route";

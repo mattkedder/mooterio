@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseGpx } from '../../route/route';
 import { getActiveRouteId, listRoutes, saveRoute, type SavedRoute } from '../../route/routes';
+import { starterRoutes, type StarterRoute } from '../../sample/starterRoutes';
 import { useUnits } from '../../settings/store';
 import { Icon, ListGroup, ListItem, SectionLabel, Title } from '../../ui/components';
 import { distanceUnit, distanceValue } from '../../ui/format';
@@ -41,6 +42,13 @@ export default function Routes() {
     } catch (e) {
       showDialog('Could not import GPX', String(e));
     }
+  };
+
+  const starters = starterRoutes(routes.map((r) => r.name));
+  const onStarter = (r: StarterRoute) => {
+    // A quick second tap must not save it twice.
+    const saved = listRoutes().find((x) => x.name === r.name);
+    router.push(`/route/${saved?.id ?? saveRoute(r.name, 'gpx', r.points)}`);
   };
 
   return (
@@ -95,6 +103,23 @@ export default function Routes() {
             <Text style={s.emptyText}>No routes yet</Text>
           </View>
         )}
+
+        {starters.length ? (
+          <>
+            <SectionLabel>Try a route · BSD & Bintaro</SectionLabel>
+            <ListGroup>
+              {starters.map((r) => (
+                <ListItem
+                  key={r.name}
+                  icon="route"
+                  label={r.name}
+                  value={`${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`}
+                  onPress={() => onStarter(r)}
+                />
+              ))}
+            </ListGroup>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -109,7 +134,7 @@ const useS = themed(() =>
   pressed: { opacity: 0.7 },
   actionIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  empty: { alignItems: 'center', gap: space.s, paddingVertical: space.xl * 2 },
+  empty: { alignItems: 'center', gap: space.s, paddingVertical: space.xl },
   emptyText: { color: colors.text2, fontSize: 16, fontWeight: '600' },
 })
 );

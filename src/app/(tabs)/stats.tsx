@@ -11,6 +11,7 @@ import { GoalCard } from '../../ui/GoalCard';
 import { BarChart, type ChartBar } from '../../ui/BarChart';
 import { Icon, ListGroup, ListItem, SectionLabel, Stat, Title } from '../../ui/components';
 import { distanceUnit, distanceValue, duration, rideDate, speedUnit, speedValue, elevationUnit, elevationValue } from '../../ui/format';
+import { SampleRideCard } from '../../sample/SampleRideCard';
 import { colors, radius, space, themed } from '../../ui/theme';
 
 type Mode = 'week' | 'weeks';
@@ -203,6 +204,7 @@ export default function Stats() {
           <View style={s.empty}>
             <Icon name="directions-bike" size={48} color={colors.text2} />
             <Text style={s.emptyTitle}>No rides yet</Text>
+            <SampleRideCard units={units} />
           </View>
         </View>
       ) : (
