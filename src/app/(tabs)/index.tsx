@@ -16,7 +16,7 @@ import { levelOf } from '../../explore/engine';
 import { useProgress } from '../../explore/store';
 import { GoalCard } from '../../ui/GoalCard';
 import { Button, Card, Icon, ListGroup, ListItem, StatusPill, type Tone } from '../../ui/components';
-import { distanceUnit, distanceValue, gpsQuality, type GpsQuality } from '../../ui/format';
+import { clock, distanceUnit, distanceValue, gpsQuality, sinceText, type GpsQuality } from '../../ui/format';
 import { colors, radius, space, themed } from '../../ui/theme';
 import { useActiveRide } from '../../ui/useActiveRide';
 import { showDialog } from '../../ui/Dialog';
@@ -36,10 +36,11 @@ const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', f
 
 export default function Home() {
   const s = useS();
-  const { ride, serviceRunning, refresh } = useActiveRide(2000);
+  const { ride, serviceRunning, interruption, now, refresh } = useActiveRide(2000);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [batteryOptimized, setBatteryOptimized] = useState<boolean | null>(null);
+  const cutOff = interruption !== null; // ask first, don't jump back into an old ride
   const [busy, setBusy] = useState(false);
   const [permAsked, setPermAsked] = useState(0); // bumps to restart the GPS preview after granting
   const [units] = useUnits();
@@ -76,8 +77,8 @@ export default function Home() {
 
   // Coming back to the app (e.g. from the notification) during a ride: go straight to it.
   useEffect(() => {
-    if (!busy && ride && serviceRunning) openRide();
-  }, [busy, ride, serviceRunning, openRide]);
+    if (!busy && ride && serviceRunning && !cutOff) openRide();
+  }, [busy, ride, serviceRunning, cutOff, openRide]);
 
   // GPS preview only while this screen is visible and permission already exists.
   useFocusEffect(
@@ -158,6 +159,10 @@ export default function Home() {
 
   const onRecover = async () => {
     try {
+      if ((await ensurePermissions()) !== 'granted') {
+        showDialog('Location is needed', 'Allow location for Mooterio in your phone settings, then try again.');
+        return;
+      }
       await resumeRide();
       openRide();
     } catch (e) {
@@ -166,7 +171,9 @@ export default function Home() {
   };
 
   const onFinishInterrupted = () =>
-    showDialog('Finish and save this ride?', 'Everything recorded so far is kept.', [
+    showDialog('Finish and save this ride?', interruption
+      ? `It is saved as it was at ${clock(interruption.lastAt)}.`
+      : 'Everything recorded so far is kept.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Finish',
@@ -181,7 +188,7 @@ export default function Home() {
   const showMap = hasPermission || DEMO;
   const shownAccuracy = DEMO ? 4 : accuracy;
   const quality: GpsQuality = showMap ? gpsQuality(shownAccuracy) : 'searching';
-  const interrupted = ride !== null && serviceRunning === false;
+  const interrupted = ride !== null && (cutOff || serviceRunning === false);
 
   const gpsText = showMap
     ? `${GPS_PILL[quality]}${shownAccuracy !== null && quality !== 'searching' ? ` · ±${Math.round(shownAccuracy)} m` : ''}`
@@ -237,9 +244,14 @@ export default function Home() {
             <Card tone="error">
               <View style={s.row}>
                 <Icon name="error-outline" color={colors.error} />
-                <Text style={s.cardTitle}>Recording stopped</Text>
+                <Text style={s.cardTitle}>{interruption ? 'Continue this ride?' : 'Recording stopped'}</Text>
               </View>
-              <Button label="Resume" icon="play-arrow" onPress={onRecover} />
+              {interruption && ride ? (
+                <Text style={s.cutOffText}>
+                  {`Stopped ${sinceText(interruption.lastAt, now)} · ${distanceValue(interruption.metrics.distanceM, units)} ${distanceUnit(units)}`}
+                </Text>
+              ) : null}
+              <Button label={interruption ? 'Continue' : 'Resume'} icon="play-arrow" onPress={onRecover} />
               <Button label="Finish & save" icon="flag" variant="secondary" onPress={onFinishInterrupted} />
             </Card>
           ) : null}
@@ -356,6 +368,7 @@ const useS = themed(() =>
       justifyContent: 'space-between',
     },
     pillBox: { backgroundColor: colors.surface + 'EE', borderRadius: 20, paddingHorizontal: space.m, paddingVertical: 6 },
+    cutOffText: { color: colors.text2, fontSize: 15 },
     cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
     row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   })

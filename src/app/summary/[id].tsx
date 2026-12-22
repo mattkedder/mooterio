@@ -1,8 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
+import { defaultTitle, deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
 import { uploadViaWebsite } from '../../connect/upload';
 import { BADGES, TIERS } from '../../explore/engine';
@@ -11,6 +11,8 @@ import { counts, RECORD_LABEL, records } from '../../metrics/progress';
 import { rideNumbers } from '../../metrics/rideNumbers';
 import { activityUrl, uploadedActivityId, uploadRideToStrava, useStravaAthlete } from '../../connect/strava';
 import { SAMPLE_ID, SAMPLE_RIDE, SAMPLE_TRACK } from '../../sample/sampleRide';
+import { rideToRoute } from '../../route/fromRide';
+import { routeOfRide, saveRideAsRoute } from '../../route/routes';
 import { shareRideGpx } from '../../gpx/share';
 import { RideMap } from '../../map/RideMap';
 import { useTrack } from '../../map/useTrack';
@@ -21,7 +23,7 @@ import { getWeightKg, useUnits } from '../../settings/store';
 import { ElevationProfile } from '../../ui/ElevationProfile';
 import { useElevationMap } from '../../ui/useElevationMap';
 import { Body, Button, Icon, IconButton, ListGroup, ListItem, Stat } from '../../ui/components';
-import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, speedUnit, speedValue } from '../../ui/format';
+import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, shortDate, speedUnit, speedValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
 
@@ -41,6 +43,9 @@ export default function Summary() {
   const [athlete] = useStravaAthlete();
   const [stravaId, setStravaId] = useState(() => uploadedActivityId(rideId));
   const [uploading, setUploading] = useState(false);
+  const [routeId, setRouteId] = useState<number | null>(null);
+  // On every return: the route may have been deleted meanwhile.
+  useFocusEffect(useCallback(() => setRouteId(routeOfRide(rideId)), [rideId]));
   const recorded = useTrack(sample ? null : ride?.id);
   const segments = sample ? SAMPLE_TRACK : recorded;
   const elev = useMemo(() => elevationOf(segments, 'gps'), [segments]);
@@ -114,6 +119,29 @@ export default function Summary() {
       showDialog('Strava upload failed', e instanceof Error ? e.message : String(e));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const onSaveRoute = () => {
+    const saved = routeOfRide(ride.id); // read again: a quick second tap must not save it twice
+    if (saved) {
+      router.push(`/route/${saved}`);
+      return;
+    }
+    const made = rideToRoute(segments);
+    if (!made) {
+      showDialog('Ride too short', 'There is not enough track to make a route.');
+      return;
+    }
+    // "Morning ride" says little in a list of routes: add the date.
+    const name = title.trim() && title.trim() !== defaultTitle(ride.startedAt) ? title : `${defaultTitle(ride.startedAt)}, ${shortDate(ride.startedAt)}`;
+    const newId = saveRideAsRoute(ride.id, name, made.points);
+    router.push(`/route/${newId}`);
+    if (made.gapM) {
+      showDialog(
+        'Part of this ride is missing',
+        `GPS was off for ${distanceValue(made.gapM, units)} ${distanceUnit(units)}. The route has a straight line there, so follow the road instead.`
+      );
     }
   };
 
@@ -288,6 +316,12 @@ export default function Summary() {
 
           {sample ? null : (
           <ListGroup>
+            <ListItem
+              icon="route"
+              label={routeId ? 'Saved as route' : 'Save as route'}
+              value={routeId ? 'Open' : undefined}
+              onPress={onSaveRoute}
+            />
             <ListItem icon="share" label="Share image" onPress={() => router.push(`/share/${ride.id}`)} />
             <ListItem
               icon="upload"

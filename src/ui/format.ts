@@ -60,3 +60,22 @@ export const elevationUnit = (u: Units) => (u === 'metric' ? 'm' : 'ft');
 export function elevationValue(m: number, u: Units): string {
   return String(Math.round(u === 'metric' ? m : m * 3.28084));
 }
+
+/** 14:05 */
+export function clock(ts: number): string {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** "at 14:05" today, otherwise "21 Dec at 14:05". */
+export function sinceText(ts: number, now: number): string {
+  const d = new Date(ts);
+  if (d.toDateString() === new Date(now).toDateString()) return `at ${clock(ts)}`;
+  return `${shortDate(ts)} at ${clock(ts)}`;
+}
+
+/** 21 Dec */
+export function shortDate(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`;
+}

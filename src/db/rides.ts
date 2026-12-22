@@ -137,12 +137,36 @@ export function resumeRide(ride: Ride, now: number, metrics: MetricsState) {
   });
 }
 
-export function finishRide(ride: Ride, now: number) {
+/** When the ride was last paused, if it was. */
+export function lastPauseAt(rideId: number): number | null {
+  return (
+    db.getFirstSync<{ t: number | null }>(
+      "SELECT MAX(ended_at) AS t FROM segment WHERE ride_id = ? AND end_reason = 'PAUSE'",
+      rideId
+    )?.t ?? null
+  );
+}
+
+/**
+ * Saves the ride as ended at `endedAt`. With `metrics`, the ride also goes back to how it
+ * stood then: points recorded later (e.g. at home, after the phone was charged) are dropped.
+ */
+export function finishRideAt(ride: Ride, endedAt: number, metrics?: MetricsState) {
   db.withTransactionSync(() => {
-    if (ride.currentSegmentId) closeSegment(ride.currentSegmentId, now, 'FINISH');
+    if (metrics) {
+      db.runSync('DELETE FROM track_point WHERE ride_id = ? AND ts > ?', ride.id, endedAt);
+      db.runSync('DELETE FROM segment WHERE ride_id = ? AND seq > 1 AND started_at > ?', ride.id, endedAt);
+      db.runSync('UPDATE segment SET ended_at = ? WHERE ride_id = ? AND ended_at > ?', endedAt, ride.id, endedAt);
+      saveMetrics(ride.id, metrics);
+    }
+    db.runSync(
+      "UPDATE segment SET ended_at = ?, end_reason = 'FINISH' WHERE ride_id = ? AND ended_at IS NULL",
+      endedAt,
+      ride.id
+    );
     db.runSync(
       "UPDATE ride SET state = 'SAVED', ended_at = ?, current_segment_id = NULL WHERE id = ?",
-      now,
+      endedAt,
       ride.id
     );
   });

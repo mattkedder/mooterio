@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getActiveRide, type Ride } from '../db/rides';
-import { isRecordingServiceRunning } from '../recording/rideService';
+import { isStalled, pendingInterruption } from '../recording/interruption';
+import { ensureRecording, isRecordingServiceRunning } from '../recording/rideService';
 
 /** Polls the active ride from SQLite (the background task writes it). */
 export function useActiveRide(intervalMs = 1000) {
@@ -10,6 +11,7 @@ export function useActiveRide(intervalMs = 1000) {
 
   const refresh = useCallback(async () => {
     setRide(getActiveRide());
+    await ensureRecording();
     setServiceRunning(await isRecordingServiceRunning());
     setNow(Date.now());
   }, []);
@@ -23,5 +25,14 @@ export function useActiveRide(intervalMs = 1000) {
     };
   }, [refresh, intervalMs]);
 
-  return { ride, serviceRunning, now, refresh };
+  return {
+    ride,
+    serviceRunning,
+    /** Recording, but no GPS point has arrived for a while. */
+    stalled: ride !== null && isStalled(ride, now),
+    /** The ride was cut off earlier and the rider has not said yet whether to continue it. */
+    interruption: pendingInterruption(ride),
+    now,
+    refresh,
+  };
 }

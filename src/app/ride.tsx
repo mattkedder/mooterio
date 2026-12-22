@@ -12,7 +12,7 @@ import { ARRIVED_M, NavBanner } from '../route/NavBanner';
 import { isOffRoute, navigate, type NavState } from '../route/route';
 import { loadRoute, useActiveRouteId } from '../route/routes';
 import { averageSpeedMps } from '../metrics/engine';
-import { finishRide, pauseRide, resumeRide } from '../recording/rideService';
+import { ensurePermissions, finishRide, pauseRide, resumeRide } from '../recording/rideService';
 import { useUnits } from '../settings/store';
 import { Button, Icon, Metric, SquareButton, Stat, StatusPill, type Tone } from '../ui/components';
 import { distanceUnit, distanceValue, duration, gpsQuality, speedUnit, speedValue, type GpsQuality } from '../ui/format';
@@ -40,7 +40,7 @@ export default function RideScreen() {
   const landscape = width > height;
   const [units] = useUnits();
   const battery = useBatteryLevel();
-  const { ride, serviceRunning, refresh } = useActiveRide(1000);
+  const { ride, serviceRunning, stalled, refresh } = useActiveRide(1000);
   const [finishing, setFinishing] = useState(false);
   const segments = useTrack(ride?.id, 5000);
 
@@ -120,6 +120,10 @@ export default function RideScreen() {
   };
   const onResume = async () => {
     try {
+      if ((await ensurePermissions()) !== 'granted') {
+        showDialog('Location is needed', 'Allow location for Mooterio in your phone settings, then tap Resume.');
+        return;
+      }
       await resumeRide();
     } catch (e) {
       showDialog('Could not resume recording', String(e));
@@ -176,6 +180,11 @@ export default function RideScreen() {
       <View style={[s.banner, interrupted && { backgroundColor: colors.error }]}>
         <Icon name={interrupted ? 'error-outline' : 'pause'} size={20} color={colors.onPrimary} />
         <Text style={s.bannerText}>{interrupted ? 'Recording stopped' : 'Paused'}</Text>
+      </View>
+    ) : stalled ? (
+      <View style={[s.banner, { backgroundColor: colors.error }]} accessibilityLiveRegion="polite">
+        <Icon name="error-outline" size={20} color={colors.onPrimary} />
+        <Text style={s.bannerText}>No GPS signal</Text>
       </View>
     ) : null;
   const navView = route ? <NavBanner nav={nav.state} off={nav.off} units={units} /> : null;

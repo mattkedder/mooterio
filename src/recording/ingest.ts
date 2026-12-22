@@ -18,7 +18,8 @@ export function ingestFixes(fixes: Fix[]) {
   let metrics = ride.metrics;
   if (ride.state === 'PAUSED') {
     // Keep the GPS indicator alive while paused, but record nothing.
-    metrics = { ...metrics, lastAccuracyM: fresh[fresh.length - 1].accuracy };
+    const latest = fresh[fresh.length - 1];
+    metrics = { ...metrics, lastAccuracyM: latest.accuracy, lastFixAt: latest.ts };
     updateMetrics(ride.id, metrics);
     return;
   }

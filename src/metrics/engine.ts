@@ -32,6 +32,8 @@ export type MetricsState = {
   currentSpeedMps: number | null;
   /** Accuracy of the latest fix received, accepted or not (for the GPS indicator). */
   lastAccuracyM: number | null;
+  /** Time of the latest fix received, accepted or not: shows that recording is alive. */
+  lastFixAt?: number;
   /** Number of segment starts caused by long GPS gaps. */
   gapCount: number;
 };
@@ -67,7 +69,11 @@ function validSpeed(speed: number | null): speed is number {
 /** Feeds one fix into the metrics. Returns the new state and whether the fix was accepted. */
 export function step(state: MetricsState, fix: Fix): { state: MetricsState; result: StepResult } {
   const cfg = METRICS_CONFIG;
-  const next: MetricsState = { ...state, lastAccuracyM: fix.accuracy };
+  const next: MetricsState = {
+    ...state,
+    lastAccuracyM: fix.accuracy,
+    lastFixAt: Math.max(state.lastFixAt ?? 0, fix.ts),
+  };
 
   if (fix.accuracy === null || fix.accuracy > cfg.maxAccuracyM) {
     return { state: next, result: { accepted: false, reason: 'accuracy' } };

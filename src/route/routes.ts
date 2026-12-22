@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { db } from '../db/database';
 import { prepareRoute, type LatLon, type PreparedRoute } from './route';
 
-export type RouteSource = 'gpx' | 'planned';
+export type RouteSource = 'gpx' | 'planned' | 'ride';
 
 export type SavedRoute = { id: number; name: string; createdAt: number; source: RouteSource; lengthM: number };
 
@@ -52,6 +52,22 @@ export function renameRoute(id: number, name: string) {
 export function deleteRoute(id: number) {
   if (getActiveRouteId() === id) setActiveRouteId(null);
   db.runSync('DELETE FROM route WHERE id = ?', id);
+}
+
+// ---------- routes made from a ride ----------
+
+const fromRideKey = (rideId: number) => `routeOfRide:${rideId}`;
+
+/** The route saved from this ride, if it still exists. */
+export function routeOfRide(rideId: number): number | null {
+  const v = Number(Storage.getItemSync(fromRideKey(rideId)));
+  return v > 0 && getRoute(v) ? v : null;
+}
+
+export function saveRideAsRoute(rideId: number, name: string, points: LatLon[]): number {
+  const id = saveRoute(name, 'ride', points);
+  Storage.setItemSync(fromRideKey(rideId), String(id));
+  return id;
 }
 
 // ---------- the route to follow on the next / current ride ----------

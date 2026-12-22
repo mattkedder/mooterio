@@ -1,7 +1,11 @@
 import { View, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../ui/components';
 import { colors, useTheme } from '../../ui/theme';
+
+/** Room for icon and label above the phone's own buttons (the default 49 cut the labels off). */
+const BAR_HEIGHT = 60;
 
 /** Selected tab: icon on a soft green pill. */
 const tab = (title: string, icon: IconName) => ({
@@ -21,6 +25,7 @@ const tab = (title: string, icon: IconName) => ({
 });
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   useTheme(); // re-render the tab bar when the theme changes
   return (
     <Tabs
@@ -28,7 +33,7 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
         // Same colour as the screens, no top line: the menu blends into the page.
-        tabBarStyle: { backgroundColor: colors.bg, borderTopWidth: 0, elevation: 0 },
+        tabBarStyle: { backgroundColor: colors.bg, borderTopWidth: 0, elevation: 0, height: BAR_HEIGHT + insets.bottom },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.text2,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
