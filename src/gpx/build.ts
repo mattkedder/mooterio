@@ -35,10 +35,12 @@ export function buildGpx(title: string, startedAt: number, segments: Fix[][]): s
   );
 }
 
-export function gpxFileName(title: string, startedAt: number): string {
+export const gpxFileName = (title: string, startedAt: number) => rideFileName(title, startedAt, 'gpx');
+
+export function rideFileName(title: string, startedAt: number, ext: 'gpx' | 'fit'): string {
   const d = new Date(startedAt);
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'ride';
-  return `mooterio-${stamp}-${slug}.gpx`;
+  return `mooterio-${stamp}-${slug}.${ext}`;
 }

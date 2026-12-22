@@ -4,7 +4,7 @@ import { BackHandler, Animated, Pressable, StyleSheet, Text, TextInput, useWindo
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { defaultTitle, deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
-import { uploadViaWebsite } from '../../connect/upload';
+import { saveFitToFolder, uploadViaWebsite } from '../../connect/upload';
 import { BADGES, TIERS } from '../../explore/engine';
 import { loadProgress } from '../../explore/store';
 import { counts, RECORD_LABEL, records } from '../../metrics/progress';
@@ -13,6 +13,7 @@ import { activityUrl, uploadedActivityId, uploadRideToStrava, useStravaAthlete }
 import { SAMPLE_ID, SAMPLE_RIDE, SAMPLE_TRACK } from '../../sample/sampleRide';
 import { rideToRoute } from '../../route/fromRide';
 import { routeOfRide, saveRideAsRoute } from '../../route/routes';
+import { shareRideFit } from '../../fit/ride';
 import { shareRideGpx } from '../../gpx/share';
 import { RideMap } from '../../map/RideMap';
 import { useTrack } from '../../map/useTrack';
@@ -100,6 +101,13 @@ export default function Summary() {
       setSharing(false);
     }
   };
+
+  const onFit = () =>
+    showDialog('Export FIT', 'For uploading this ride to Strava, Komoot or Garmin Connect.', [
+      { text: 'Save to folder', onPress: () => saveFitToFolder(ride.id) },
+      { text: 'Share', onPress: () => shareRideFit(ride.id).catch((e) => showDialog('Could not share FIT', String(e))) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
 
   const onStrava = async () => {
     if (uploading) return;
@@ -333,6 +341,7 @@ export default function Summary() {
             />
             <ListItem icon="file-download" label="Upload to Komoot" logo="komoot" value="Save & open" onPress={onKomoot} />
             <ListItem icon="file-download" label="Export GPX" value={sharing ? '…' : undefined} onPress={onShare} />
+            <ListItem icon="file-download" label="Export FIT" onPress={onFit} />
           </ListGroup>
           )}
         </View>
