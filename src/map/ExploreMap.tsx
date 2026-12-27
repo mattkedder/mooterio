@@ -1,4 +1,4 @@
-import { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { TILE_DEG, type MaxSquare } from '../explore/engine';
@@ -6,6 +6,7 @@ import { rectPolygon, squaresBounds, squaresGeoJSON } from './squares';
 import { Icon } from '../ui/components';
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from './mapStyle';
+import { Map } from './SafeMap';
 
 type Props = {
   tiles: string[];

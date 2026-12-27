@@ -9,6 +9,7 @@ import { chooseExportFolder, folderLabel, getExportFolder } from '../../connect/
 import { connectStrava, disconnectStrava, stravaConfigured, useStravaAthlete } from '../../connect/strava';
 import { deleteAllRides, listSavedRides } from '../../db/rides';
 import { getGoalM, getWeightKg, useUnits } from '../../settings/store';
+import { setMapOn, useMapOn } from '../../map/mapGuard';
 import { pickGoal } from '../../ui/GoalCard';
 import { distanceUnit, distanceValue } from '../../ui/format';
 import { ListGroup, ListItem, SectionLabel, Title } from '../../ui/components';
@@ -50,6 +51,7 @@ export default function Settings() {
   const [weightKg, setWeightKg] = useState<number | null>(getWeightKg);
   const [optimized, setOptimized] = useState<boolean | null>(null);
   const { pref, setPref } = useTheme();
+  const mapOn = useMapOn();
 
   useFocusEffect(
     useCallback(() => {
@@ -173,6 +175,13 @@ export default function Settings() {
             value={pref === 'dark' ? 'Dark' : pref === 'light' ? 'Light' : 'Automatic'}
             onPress={onTheme}
           />
+          <ListItem
+            icon="map-pin"
+            label="Map"
+            value={mapOn ? 'On' : 'Off'}
+            valueTone={mapOn ? undefined : 'warning'}
+            onPress={() => setMapOn(!mapOn)}
+          />
         </ListGroup>
 
         <SectionLabel>Recording</SectionLabel>
@@ -245,6 +254,11 @@ export default function Settings() {
           <ListItem icon="backup" label="Back up rides" onPress={busy ? undefined : onExport} />
           <ListItem icon="restore" label="Restore backup" onPress={busy ? undefined : onImport} />
           <ListItem icon="delete-outline" tone="error" label="Delete all rides" onPress={onDeleteAll} />
+        </ListGroup>
+
+        <SectionLabel>Help</SectionLabel>
+        <ListGroup>
+          <ListItem icon="triangle-alert" label="Report a problem" onPress={() => router.push('/report')} />
         </ListGroup>
 
         <Text style={s.version}>Mooterio {Constants.expoConfig?.version ?? ''}</Text>

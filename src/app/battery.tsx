@@ -2,9 +2,10 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { isBatteryOptimized, openBatterySettings, SAMSUNG_STEPS } from '../battery/battery';
+import { isBatteryOptimized, batterySteps, openBatterySettings } from '../battery/battery';
 import { getActiveRide } from '../db/rides';
 import { startRide } from '../recording/rideService';
+import { isXiaomi } from '../report/phone';
 import { Body, Button, Card, Icon, Title } from '../ui/components';
 import { colors, space, themed } from '../ui/theme';
 import { showDialog } from '../ui/Dialog';
@@ -44,12 +45,16 @@ export default function BatteryScreen() {
         </View>
         <Title>{fixed ? 'All set' : 'Turn off battery saving'}</Title>
         {fixed ? (
-          <Body>Rides keep recording with the screen off.</Body>
+          <Body>
+            {isXiaomi()
+              ? 'Also turn on Autostart for Mooterio in your phone settings, so a long ride is not cut off.'
+              : 'Rides keep recording with the screen off.'}
+          </Body>
         ) : (
           <>
             <Body>Otherwise Android may stop your ride when the screen is off.</Body>
             <Card>
-              {SAMSUNG_STEPS.map((step, i) => (
+              {batterySteps().map((step, i) => (
                 <View key={i} style={s.step}>
                   <Text style={s.stepNum}>{i + 1}</Text>
                   <Body style={{ flex: 1 }}>{step}</Body>

@@ -2,7 +2,6 @@ import {
   Camera,
   GeoJSONSource,
   Layer,
-  Map,
   NativeUserLocation,
 } from "@maplibre/maplibre-react-native";
 import * as Location from "expo-location";
@@ -11,6 +10,7 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMapStyle } from "../../map/mapStyle";
+import { Map } from "../../map/SafeMap";
 import { trackGeoJSON } from "../../map/track";
 import { planRoute, type BikeProfile } from "../../route/brouter";
 import type { LatLon } from "../../route/route";

@@ -1,7 +1,8 @@
-import { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from './mapStyle';
+import { Map } from './SafeMap';
 
 /** Small map following the rider's position. Needs location permission. */
 export function MapPreview({

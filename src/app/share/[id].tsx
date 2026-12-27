@@ -1,3 +1,4 @@
+import { File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -10,6 +11,7 @@ import { useTrack } from '../../map/useTrack';
 import { elevationOf } from '../../metrics/elevation';
 import { useUnits } from '../../settings/store';
 import { ShareCard, type CardRef, type CardStyle } from '../../share/ShareCard';
+import { imageFileName, safeUri } from '../../share/imageName';
 import { Button, IconButton } from '../../ui/components';
 import { showDialog } from '../../ui/Dialog';
 import { colors, radius, space, themed } from '../../ui/theme';
@@ -38,7 +40,13 @@ export default function ShareRide() {
   if (!ride) return <Redirect href="/stats" />;
 
   // PNG keeps the "Clear" style's transparent background.
-  const capture = () => captureRef(card, { format: 'png', result: 'tmpfile', width: 1080, height: 1080 });
+  // The gallery and other apps show the file's name, so it gets the ride's title.
+  const capture = async () => {
+    const image = new File(await captureRef(card, { format: 'png', result: 'tmpfile', width: 1080, height: 1080 }));
+    const named = new File(Paths.cache, imageFileName(ride.title));
+    image.moveSync(named, { overwrite: true });
+    return safeUri(named.uri);
+  };
 
   const onSave = async () => {
     if (busy) return;

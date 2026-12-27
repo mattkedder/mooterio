@@ -4,7 +4,6 @@ import {
   GeoJSONSource,
   Images,
   Layer,
-  Map,
   NativeUserLocation,
 } from "@maplibre/maplibre-react-native";
 import { useEffect, useMemo, useRef } from "react";
@@ -18,6 +17,7 @@ import {
 import { Icon, IconButton } from "../ui/components";
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from "./mapStyle";
+import { Map } from "./SafeMap";
 import { endpointsGeoJSON, trackBounds, trackGeoJSON } from "./track";
 
 type Point = { lat: number; lon: number };

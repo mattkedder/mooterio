@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -7,8 +7,9 @@ import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../db/database';
 import { identifyMapRequests } from '../map/mapStyle';
+import { checkLastRun } from '../report/lastRun';
 import { Intro } from '../ui/Brand';
-import { DialogHost } from '../ui/Dialog';
+import { DialogHost, showDialog } from '../ui/Dialog';
 import {
   applyTheme,
   colors,
@@ -26,7 +27,8 @@ if (process.env.EXPO_PUBLIC_DEMO === '1') {
   require('../demo/seed').seedDemo();
 }
 
-// Before any map loads.
+// Before any map loads: a map that closed the app last time stays off.
+const lastRun = checkLastRun();
 identifyMapRequests();
 
 // Keep the native splash until the first frame, then hand over to the animated intro.
@@ -34,12 +36,31 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // Portrait everywhere; the ride screen unlocks rotation while it is open.
 ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
 
+let asked = false;
+function askAboutCrash() {
+  if (asked || !(lastRun.crashed || lastRun.mapTurnedOff)) return;
+  asked = true;
+  showDialog(
+    'Mooterio closed unexpectedly',
+    lastRun.mapTurnedOff
+      ? 'The map may be the cause, so it is off for now. Rides still record. You can turn it back on in Settings.'
+      : 'Sorry about that. Your recorded rides are safe. A short report helps to fix it.',
+    [
+      { text: 'Report problem', onPress: () => router.push('/report') },
+      { text: 'Not now', style: 'cancel' },
+    ]
+  );
+}
+
 export default function RootLayout() {
   const [introDone, setIntroDone] = useState(false);
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
-  const finishIntro = useCallback(() => setIntroDone(true), []);
+  const finishIntro = useCallback(() => {
+    setIntroDone(true);
+    askAboutCrash();
+  }, []);
 
   // Theme: saved preference, following the phone when set to automatic.
   const [pref, setPrefState] = useState<ThemePref>(getThemePref);
@@ -80,6 +101,7 @@ export default function RootLayout() {
           <Stack.Screen name="share/[id]" />
           <Stack.Screen name="spot/[id]" />
           <Stack.Screen name="squares" />
+          <Stack.Screen name="report" options={{ presentation: 'modal' }} />
         </Stack>
         <DialogHost />
       {introDone ? null : <Intro onDone={finishIntro} />}
