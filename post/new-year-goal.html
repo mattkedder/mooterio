@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Source of new-year-goal.png. Render at 1080 x 1350. Screens are from the test app with test data. -->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    background: #10131a;
+    color: #fff;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    position: relative;
+  }
+  .glow {
+    position: absolute; left: 50%; top: 760px; width: 1100px; height: 900px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(150, 210, 5, 0.20), rgba(150, 210, 5, 0) 100%);
+  }
+  .head { position: absolute; left: 72px; right: 72px; top: 64px; }
+  .brand { font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: -1px; }
+  .brand b { color: #98d204; }
+  .year {
+    display: inline-block; margin-top: 44px; padding: 8px 22px; border-radius: 40px;
+    background: #98d204; color: #10131a; font-size: 30px; font-weight: 900; letter-spacing: 1px;
+  }
+  h1 { margin-top: 22px; font-size: 104px; line-height: 104px; font-weight: 900; font-style: italic; letter-spacing: -3px; }
+  h1 span { color: #98d204; }
+  p { margin-top: 26px; font-size: 36px; line-height: 48px; color: #b6bcc8; max-width: 900px; }
+
+  .phone {
+    position: absolute; overflow: hidden; background: #10131a;
+    border: 6px solid #2a303c; border-radius: 44px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+  .phone img { position: absolute; left: 0; display: block; }
+  /* Screens are 720 x 1600; the status bar (64) and the navigation bar (90) are cut off. */
+  .side { width: 322px; height: 634px; top: 668px; }
+  .side img { width: 310px; top: -28px; }
+  .left { left: 44px; transform: rotate(-4deg); }
+  .right { right: 44px; transform: rotate(4deg); }
+  .mid { width: 402px; height: 788px; left: 339px; top: 548px; border-color: #98d204; }
+  .mid img { width: 390px; top: -35px; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="head">
+    <div class="brand">mooterio<b>.</b></div>
+    <div class="year">2027</div>
+    <h1>Target gowes<br><span>versi kamu.</span></h1>
+    <p>Jawab 4 pertanyaan, dapat target setahun yang pas.</p>
+  </div>
+  <div class="phone side left"><img src="screens/welcome.png" alt=""></div>
+  <div class="phone side right"><img src="screens/question.png" alt=""></div>
+  <div class="phone mid"><img src="screens/result.png" alt=""></div>
+</body>
+</html>
