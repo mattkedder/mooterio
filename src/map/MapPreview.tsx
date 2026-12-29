@@ -28,6 +28,8 @@ export function MapPreview({
         attribution={false}
         touchRotate={false}
         touchPitch={false}
+        // A small preview: no need to draw it at full speed (see RideMap).
+        preferredFramesPerSecond={15}
         accessibilityLabel="Map of your current location"
       >
         {fixedCenter ? (
@@ -45,7 +47,7 @@ export function MapPreview({
         ) : (
           <>
             <Camera trackUserLocation="default" zoom={15} />
-            <NativeUserLocation />
+            <NativeUserLocation androidPreferredFramesPerSecond={10} />
           </>
         )}
       </Map>

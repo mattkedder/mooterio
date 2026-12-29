@@ -221,6 +221,21 @@ export function deleteAllRides() {
   db.runSync("DELETE FROM ride WHERE state = 'SAVED'");
 }
 
+/** A stored point with its row and segment, for following a ride that is still recording. */
+export type StoredFix = Fix & { id: number; segmentId: number };
+
+/**
+ * Points of a ride stored after row `afterId`, oldest first. The live map asks only for what
+ * is new, so a long ride costs no more to follow than a short one.
+ */
+export function getPointsAfter(rideId: number, afterId: number): StoredFix[] {
+  return db.getAllSync<StoredFix>(
+    'SELECT id, segment_id AS segmentId, ts, lat, lon, accuracy, speed, altitude FROM track_point WHERE ride_id = ? AND id > ? ORDER BY id',
+    rideId,
+    afterId
+  );
+}
+
 export function getSegmentsWithPoints(rideId: number): { segment: Segment; points: Fix[] }[] {
   const segs = db.getAllSync<{ id: number; seq: number; started_at: number; ended_at: number | null; end_reason: SegmentEndReason | null }>(
     'SELECT * FROM segment WHERE ride_id = ? ORDER BY seq',

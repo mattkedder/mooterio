@@ -37,6 +37,13 @@ export async function ensurePermissions(): Promise<PermissionResult> {
   return 'granted';
 }
 
+/**
+ * How long GPS points are collected before they are saved while nobody is looking.
+ * Well under STALLED_MS, so a batch never looks like a lost signal; at most this much
+ * of a ride is lost if Android kills the app.
+ */
+export const BACKGROUND_BATCH_MS = 10_000;
+
 /** Recording was (re)started by us since this process began. Expo's own restore is not enough, see below. */
 let started = false;
 let lastTry = 0;
@@ -47,6 +54,10 @@ async function startUpdates() {
     accuracy: Location.Accuracy.BestForNavigation,
     timeInterval: 1000,
     distanceInterval: 0,
+    // Screen off or app in the background: hand over the points in batches. Every point is
+    // still recorded, but the phone runs our code and writes to storage once per batch
+    // instead of every second. With the ride screen open, points arrive right away as before.
+    deferredUpdatesInterval: BACKGROUND_BATCH_MS,
     foregroundService: {
       notificationTitle: 'Mooterio is recording your ride',
       notificationBody: 'Tap to open the ride screen',

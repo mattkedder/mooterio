@@ -1,13 +1,22 @@
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { getActiveRide, type Ride } from '../db/rides';
 import { isStalled, pendingInterruption } from '../recording/interruption';
 import { ensureRecording, isRecordingServiceRunning } from '../recording/rideService';
+import { useAppActive } from './useAppActive';
 
-/** Polls the active ride from SQLite (the background task writes it). */
+/**
+ * Polls the active ride from SQLite (the background task writes it).
+ * Only while its screen is the one being looked at: with the screen off, or under another
+ * screen, polling would wake the phone every second for numbers nobody sees.
+ */
 export function useActiveRide(intervalMs = 1000) {
   const [ride, setRide] = useState<Ride | null>(() => getActiveRide());
   const [serviceRunning, setServiceRunning] = useState<boolean | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const focused = useIsFocused();
+  const appActive = useAppActive();
+  const visible = focused && appActive;
 
   const refresh = useCallback(async () => {
     setRide(getActiveRide());
@@ -17,13 +26,14 @@ export function useActiveRide(intervalMs = 1000) {
   }, []);
 
   useEffect(() => {
-    const first = setTimeout(refresh, 0);
+    if (!visible) return;
+    const first = setTimeout(refresh, 0); // also catches up right after coming back
     const t = setInterval(refresh, intervalMs);
     return () => {
       clearTimeout(first);
       clearInterval(t);
     };
-  }, [refresh, intervalMs]);
+  }, [refresh, intervalMs, visible]);
 
   return {
     ride,

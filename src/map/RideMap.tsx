@@ -6,7 +6,7 @@ import {
   Layer,
   NativeUserLocation,
 } from "@maplibre/maplibre-react-native";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -49,8 +49,19 @@ const ROUTE_ARROW = require("../../assets/map/route-arrow.png");
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
-/** Map with the ride's track as a lime line. */
-export function RideMap({
+/**
+ * Live map: frames per second while following the rider. The map redraws all the time to glide
+ * between GPS points; a bike computer does not need that at full speed, and drawing is one of
+ * the bigger battery costs after the screen itself.
+ */
+const LIVE_MAP_FPS = 15;
+const LIVE_PUCK_FPS = 10;
+
+/**
+ * Map with the ride's track as a lime line.
+ * Memoised: the ride screen re-renders every second, the map only when its data changes.
+ */
+export const RideMap = memo(function RideMap({
   segments,
   mode,
   route,
@@ -152,6 +163,7 @@ export function RideMap({
         attribution={false}
         touchRotate={false}
         touchPitch={false}
+        preferredFramesPerSecond={mode === "live" ? LIVE_MAP_FPS : undefined}
         onRegionDidChange={(e) => {
           zoom.current = e.nativeEvent.zoom;
         }}
@@ -256,7 +268,7 @@ export function RideMap({
             />
           </GeoJSONSource>
         ) : (
-          <NativeUserLocation />
+          <NativeUserLocation androidPreferredFramesPerSecond={LIVE_PUCK_FPS} />
         )}
         {mode === "fit" ? (
           <GeoJSONSource id="marker" data={markerPoint}>
@@ -291,7 +303,7 @@ export function RideMap({
       </Text>
     </View>
   );
-}
+});
 
 const useS = themed(() =>
   StyleSheet.create({

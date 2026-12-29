@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { endpointsGeoJSON, thin, trackBounds, trackGeoJSON } from '../map/track';
+import { emptyLiveTrack, endpointsGeoJSON, extendLiveTrack, thin, trackBounds, trackGeoJSON } from '../map/track';
 
 // ~11 m per 0.0001° latitude
 const line = (n: number, step = 0.0001) => Array.from({ length: n }, (_, i) => ({ lat: -6.2 + i * step, lon: 106.8 }));
@@ -41,5 +41,29 @@ describe('track', () => {
     expect(e).toBeGreaterThan(106.8);
     expect(s).toBeCloseTo(-6.2);
     expect(n).toBeCloseTo(-6.2 + 49 * 0.0001);
+  });
+});
+
+describe('live track', () => {
+  const row = (id: number, segmentId: number) => ({ id, segmentId, lat: -6.2 + id * 0.0001, lon: 106.8 });
+
+  it('starts a line per segment and remembers where to read next', () => {
+    const t = extendLiveTrack(emptyLiveTrack<ReturnType<typeof row>>(), [row(1, 7), row(2, 7), row(3, 8)]);
+    expect(t.segments.map((seg) => seg.map((r) => r.id))).toEqual([[1, 2], [3]]);
+    expect(t.lastId).toBe(3);
+    expect(t.lastSegmentId).toBe(8);
+  });
+
+  it('adds new points to the open line without touching the earlier track', () => {
+    const before = extendLiveTrack(emptyLiveTrack<ReturnType<typeof row>>(), [row(1, 7), row(2, 7)]);
+    const after = extendLiveTrack(before, [row(3, 7), row(4, 9)]);
+    expect(after.segments.map((seg) => seg.map((r) => r.id))).toEqual([[1, 2, 3], [4]]);
+    expect(before.segments.map((seg) => seg.map((r) => r.id))).toEqual([[1, 2]]);
+    expect(after.segments).not.toBe(before.segments); // the map sees a change
+  });
+
+  it('returns the same track when nothing is new, so the map is left alone', () => {
+    const t = extendLiveTrack(emptyLiveTrack<ReturnType<typeof row>>(), [row(1, 7)]);
+    expect(extendLiveTrack(t, [])).toBe(t);
   });
 });
