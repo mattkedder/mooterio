@@ -23,6 +23,33 @@ export function thin<T extends Point>(points: T[], minM = 5): T[] {
   return out;
 }
 
+/** A track that grows while the ride records: its lines so far, and where the next read starts. */
+export type LiveTrack<T> = { segments: T[][]; lastId: number; lastSegmentId: number | null };
+
+export const emptyLiveTrack = <T>(): LiveTrack<T> => ({ segments: [], lastId: 0, lastSegmentId: null });
+
+/**
+ * Adds newly stored points (oldest first) to a live track. A new segment id starts a new line.
+ * Returns the same object when nothing is new, so the map is not redrawn while standing still.
+ */
+export function extendLiveTrack<T extends { id: number; segmentId: number }>(track: LiveTrack<T>, rows: T[]): LiveTrack<T> {
+  if (rows.length === 0) return track;
+  const segments = track.segments.slice();
+  let lastSegmentId = track.lastSegmentId;
+  let lastIsOurs = false; // the last line is copied before it grows: `track` stays as it was
+  for (const row of rows) {
+    if (row.segmentId !== lastSegmentId || segments.length === 0) {
+      segments.push([row]);
+      lastSegmentId = row.segmentId;
+    } else {
+      if (!lastIsOurs) segments[segments.length - 1] = segments[segments.length - 1].slice();
+      segments[segments.length - 1].push(row);
+    }
+    lastIsOurs = true;
+  }
+  return { segments, lastId: rows[rows.length - 1].id, lastSegmentId };
+}
+
 /** One line per segment (GPS gaps stay gaps). Segments with < 2 points are skipped. */
 export function trackGeoJSON(segments: Point[][]): GeoJSON.FeatureCollection<GeoJSON.MultiLineString> {
   const lines = segments.filter((p) => p.length >= 2).map((p) => thin(p).map((q) => [q.lon, q.lat]));

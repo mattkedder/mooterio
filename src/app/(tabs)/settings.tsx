@@ -8,8 +8,12 @@ import { importBackup, pickBackup, previewImport, saveBackupToFolder, shareBacku
 import { chooseExportFolder, folderLabel, getExportFolder } from '../../connect/export';
 import { connectStrava, disconnectStrava, stravaConfigured, useStravaAthlete } from '../../connect/strava';
 import { deleteAllRides, listSavedRides } from '../../db/rides';
-import { getGoalM, getWeightKg, useUnits } from '../../settings/store';
+import { getGoalM, getHeightCm,
+  getWeightKg, useRideMap, useRideScreenOn, useUnits } from '../../settings/store';
 import { setMapOn, useMapOn } from '../../map/mapGuard';
+import { bmi } from '../../plan/body';
+import { planYear, wholeDistance } from '../../plan/plan';
+import { usePlan } from '../../plan/store';
 import { pickGoal } from '../../ui/GoalCard';
 import { distanceUnit, distanceValue } from '../../ui/format';
 import { ListGroup, ListItem, SectionLabel, Title } from '../../ui/components';
@@ -49,15 +53,22 @@ export default function Settings() {
   };
   const [units, setUnits] = useUnits();
   const [weightKg, setWeightKg] = useState<number | null>(getWeightKg);
+  const [heightCm, setHeightCm] = useState<number | null>(getHeightCm);
+  const bodyIndex = bmi(weightKg, heightCm);
   const [optimized, setOptimized] = useState<boolean | null>(null);
   const { pref, setPref } = useTheme();
   const mapOn = useMapOn();
+  const plan = usePlan();
+  const [planNow] = useState(() => Date.now());
+  const [rideMap, setRideMap] = useRideMap();
+  const [rideScreenOn, setRideScreenOn] = useRideScreenOn();
 
   useFocusEffect(
     useCallback(() => {
       const check = () => isBatteryOptimized().then(setOptimized);
       check();
       setWeightKg(getWeightKg()); // refresh after editing on the weight screen
+      setHeightCm(getHeightCm());
       const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
       return () => sub.remove();
     }, [])
@@ -184,6 +195,24 @@ export default function Settings() {
           />
         </ListGroup>
 
+        <SectionLabel>Save battery</SectionLabel>
+        <ListGroup>
+          <ListItem
+            icon="map-pin"
+            label="Map while riding"
+            value={rideMap ? 'On' : 'Off'}
+            valueTone={rideMap ? undefined : 'good'}
+            onPress={() => setRideMap(!rideMap)}
+          />
+          <ListItem
+            icon="battery-std"
+            label="Screen while riding"
+            value={rideScreenOn ? 'Always on' : 'Can turn off'}
+            valueTone={rideScreenOn ? undefined : 'good'}
+            onPress={() => setRideScreenOn(!rideScreenOn)}
+          />
+        </ListGroup>
+
         <SectionLabel>Recording</SectionLabel>
         <ListGroup>
           <ListItem
@@ -199,9 +228,19 @@ export default function Settings() {
         <SectionLabel>Profile</SectionLabel>
         <ListGroup>
           <ListItem
+            icon="trophy"
+            label={`${plan?.year ?? planYear(planNow)} plan`}
+            value={plan ? wholeDistance(plan.yearM, units) : 'Not set'}
+            onPress={() => router.push('/plan?from=settings')}
+          />
+          <ListItem
             icon="monitor-weight"
-            label="Body weight"
-            value={weightKg !== null ? `${weightKg} kg` : 'Not set'}
+            label="Height and weight"
+            value={
+              [heightCm !== null ? `${heightCm} cm` : null, weightKg !== null ? `${weightKg} kg` : null, bodyIndex !== null ? `BMI ${bodyIndex.toFixed(1)}` : null]
+                .filter(Boolean)
+                .join(' · ') || 'Not set'
+            }
             onPress={() => router.push('/weight')}
           />
           <ListItem

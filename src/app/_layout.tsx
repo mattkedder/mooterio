@@ -7,6 +7,7 @@ import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../db/database';
 import { identifyMapRequests } from '../map/mapStyle';
+import { askForPlan } from '../plan/store';
 import { checkLastRun } from '../report/lastRun';
 import { Intro } from '../ui/Brand';
 import { DialogHost, showDialog } from '../ui/Dialog';
@@ -59,7 +60,10 @@ export default function RootLayout() {
   }, []);
   const finishIntro = useCallback(() => {
     setIntroDone(true);
-    askAboutCrash();
+    // No goal yet: a new rider answers a few questions, others get a popup inviting them to.
+    // Not on top of a crash notice: one question at a time.
+    if (lastRun.crashed || lastRun.mapTurnedOff) askAboutCrash();
+    else askForPlan();
   }, []);
 
   // Theme: saved preference, following the phone when set to automatic.
@@ -95,6 +99,7 @@ export default function RootLayout() {
           <Stack.Screen name="ride" options={{ gestureEnabled: false }} />
           <Stack.Screen name="battery" options={{ presentation: 'modal' }} />
           <Stack.Screen name="weight" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="plan" options={{ gestureEnabled: false }} />
           <Stack.Screen name="summary/[id]" />
           <Stack.Screen name="route/plan" />
           <Stack.Screen name="route/[id]" />

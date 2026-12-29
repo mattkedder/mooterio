@@ -12,6 +12,10 @@ import { getGoalM, useUnits } from '../../settings/store';
 import { listSavedRides } from '../../db/rides';
 import { SAMPLE_ID, SAMPLE_RIDE } from '../../sample/sampleRide';
 import { consistency, goalProgress } from '../../metrics/progress';
+import { riderScore } from '../../plan/body';
+import { planYear, yearProgress } from '../../plan/plan';
+import { usePlan } from '../../plan/store';
+import { SetGoalCard, YearCard } from '../../plan/YearCard';
 import { levelOf } from '../../explore/engine';
 import { useProgress } from '../../explore/store';
 import { GoalCard } from '../../ui/GoalCard';
@@ -19,6 +23,7 @@ import { Button, Card, Icon, ListGroup, ListItem, StatusPill, type Tone } from '
 import { clock, distanceUnit, distanceValue, gpsQuality, sinceText, type GpsQuality } from '../../ui/format';
 import { colors, radius, space, themed } from '../../ui/theme';
 import { useActiveRide } from '../../ui/useActiveRide';
+import { useAppActive } from '../../ui/useAppActive';
 import { showDialog } from '../../ui/Dialog';
 
 const GPS_PILL: Record<GpsQuality, string> = {
@@ -50,11 +55,15 @@ export default function Home() {
   const loadWeek = () => {
     const rides = listSavedRides();
     const now = Date.now();
-    return { goal: goalProgress(rides, getGoalM(), now), streak: consistency(rides, now).streak, last: rides[0] ?? null };
+    return { rides, now, goal: goalProgress(rides, getGoalM(), now), streak: consistency(rides, now).streak, last: rides[0] ?? null };
   };
+  const plan = usePlan();
   const [week, setWeek] = useState(loadWeek);
   useFocusEffect(useCallback(() => setWeek(loadWeek()), []));
   const rideOpened = useRef(false);
+  // Home stays loaded under the ride screen for the whole ride: its map must not keep running there.
+  const [underRide, setUnderRide] = useState(false);
+  const appActive = useAppActive();
   const progress = useProgress();
   const level = levelOf(progress.xp);
   const insets = useSafeAreaInsets();
@@ -72,6 +81,7 @@ export default function Home() {
   const openRide = useCallback(() => {
     if (rideOpened.current) return;
     rideOpened.current = true;
+    setUnderRide(true);
     router.push('/ride');
   }, []);
 
@@ -84,9 +94,11 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       rideOpened.current = false; // back on Home: allow opening the ride screen again
+      setUnderRide(false);
       let sub: Location.LocationSubscription | null = null;
       let cancelled = false;
       (async () => {
+        if (!appActive) return; // screen off: no GPS just for the preview
         isBatteryOptimized().then((v) => !cancelled && setBatteryOptimized(v));
         const perm = await Location.getForegroundPermissionsAsync();
         if (cancelled) return;
@@ -104,7 +116,7 @@ export default function Home() {
       };
       // permAsked: re-run this effect right after the user grants location from the map card.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [permAsked])
+    }, [permAsked, appActive])
   );
 
   const onStart = async () => {
@@ -199,7 +211,9 @@ export default function Home() {
       {/* Map behind everything, edge to edge under the status bar. */}
       {showMap ? (
         <View style={[s.mapBox, { height: mapH }]}>
-          <MapPreview height={mapH} edge creditBottom={OVERLAP + 6} fixedCenter={DEMO ? DEMO_CENTER : undefined} />
+          {underRide ? null : (
+            <MapPreview height={mapH} edge creditBottom={OVERLAP + 6} fixedCenter={DEMO ? DEMO_CENTER : undefined} />
+          )}
         </View>
       ) : (
         <View style={[s.hero, { height: mapH, paddingTop: insets.top }]}>
@@ -261,6 +275,9 @@ export default function Home() {
           ) : !ride ? (
             <Button label={busy ? 'Starting…' : 'Start ride'} icon="play-arrow" size="large" onPress={onStart} disabled={busy} />
           ) : null}
+
+          {!ride && plan ? <YearCard plan={plan} progress={yearProgress(week.rides, plan, week.now)} rider={riderScore(week.rides, week.now)} units={units} /> : null}
+          {!ride && !plan ? <SetGoalCard year={planYear(week.now)} /> : null}
 
           {!ride ? <GoalCard goal={week.goal} streak={week.streak} units={units} onChange={() => setWeek(loadWeek())} /> : null}
 

@@ -1,6 +1,6 @@
 import { useBatteryLevel } from 'expo-battery';
 import * as Haptics from 'expo-haptics';
-import { useKeepAwake } from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { isOffRoute, navigate, type NavState } from '../route/route';
 import { loadRoute, useActiveRouteId } from '../route/routes';
 import { averageSpeedMps } from '../metrics/engine';
 import { ensurePermissions, finishRide, pauseRide, resumeRide } from '../recording/rideService';
-import { useUnits } from '../settings/store';
+import { useRideMap, useRideScreenOn, useUnits } from '../settings/store';
 import { Button, Icon, Metric, SquareButton, Stat, StatusPill, type Tone } from '../ui/components';
 import { distanceUnit, distanceValue, duration, gpsQuality, speedUnit, speedValue, type GpsQuality } from '../ui/format';
 import { colors, space, themed } from '../ui/theme';
@@ -25,8 +25,16 @@ const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', f
 
 export default function RideScreen() {
   const s = useS();
-  // Default from the plan: screen stays on while the ride screen is open.
-  useKeepAwake('ride');
+  // The screen stays on while the ride screen is open, unless the rider lets it turn off
+  // to save battery (Settings). The ride records either way.
+  const [screenOn] = useRideScreenOn();
+  useEffect(() => {
+    if (!screenOn) return;
+    activateKeepAwakeAsync('ride').catch(() => {});
+    return () => {
+      deactivateKeepAwake('ride').catch(() => {});
+    };
+  }, [screenOn]);
   // Follow the phone's rotation while riding (handlebar mounts are often sideways).
   useFocusEffect(
     useCallback(() => {
@@ -42,7 +50,9 @@ export default function RideScreen() {
   const battery = useBatteryLevel();
   const { ride, serviceRunning, stalled, refresh } = useActiveRide(1000);
   const [finishing, setFinishing] = useState(false);
-  const segments = useTrack(ride?.id, 5000);
+  // Numbers only (no live map) is the battery-friendly way to ride: nothing to draw or download.
+  const [showMap, setShowMap] = useRideMap();
+  const segments = useTrack(showMap ? ride?.id : null, 5000);
 
   // Route following: recomputed on every new GPS fix.
   const [routeId, setRouteId] = useActiveRouteId();
@@ -63,7 +73,8 @@ export default function RideScreen() {
     if (turnSoon !== null) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
   }, [turnSoon]);
   const [locked, setLocked] = useState(false);
-  const [mapFull, setMapFull] = useState(false);
+  const [mapFullWanted, setMapFull] = useState(false);
+  const mapFull = showMap && mapFullWanted;
   const insets = useSafeAreaInsets();
   const [unlockHint, setUnlockHint] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,6 +121,12 @@ export default function RideScreen() {
     const id = addSpot(fix.lat, fix.lon, ride.id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setPinned(`Spot ${id} pinned`);
+    setTimeout(() => setPinned(null), 2500);
+  };
+  const onHideMap = () => {
+    setMapFull(false);
+    setShowMap(false);
+    setPinned('Map off · saving battery');
     setTimeout(() => setPinned(null), 2500);
   };
   const pinButton = locked ? null : <SquareButton key="pin" icon="map-pin" label="Pin this spot" color={colors.primary} onPress={onPin} />;
@@ -190,12 +207,38 @@ export default function RideScreen() {
   const navView = route ? <NavBanner nav={nav.state} off={nav.off} units={units} /> : null;
   const speedView = (
     <View style={[s.speedBox, landscape && s.speedBoxLand]} accessible accessibilityLabel={`Speed ${speedValue(m.currentSpeedMps, units)} ${speedUnit(units)}`}>
-      <Text style={[s.speed, route && s.speedSmall, landscape && s.speedLand]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[s.speed, route && s.speedSmall, landscape && showMap && s.speedLand]} numberOfLines={1} adjustsFontSizeToFit>
         {paused ? '0.0' : speedValue(m.currentSpeedMps, units)}
       </Text>
       <Text style={s.speedUnit}>{speedUnit(units)}</Text>
     </View>
   );
+  const landStats = (wide: boolean) => {
+    const distance = <Stat label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />;
+    const time = <Stat label="Ride time" value={duration(ride.movingMs)} />;
+    const avg = <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />;
+    const max = <Stat label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />;
+    // Without the map there is room for all four side by side.
+    return wide ? (
+      <View style={s.landStatRow}>
+        {distance}
+        {time}
+        {avg}
+        {max}
+      </View>
+    ) : (
+      <View style={s.landStats}>
+        <View style={s.landStatRow}>
+          {distance}
+          {time}
+        </View>
+        <View style={s.landStatRow}>
+          {avg}
+          {max}
+        </View>
+      </View>
+    );
+  };
   const metricsView = (
     <View style={s.grid}>
       <Metric label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
@@ -220,7 +263,33 @@ export default function RideScreen() {
       >
         <Icon name={mapFull ? 'minimize' : 'maximize'} size={24} color={colors.text} />
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Hide map to save battery"
+        onPress={onHideMap}
+        hitSlop={8}
+        style={({ pressed }) => [
+          s.mapToggle,
+          { top: (edgeless ? insets.top + space.s : space.s) + MAP_BUTTON_STEP },
+          edgeless && { right: insets.right + space.s },
+          pressed && { opacity: 0.6 },
+        ]}
+      >
+        <Icon name="close" size={24} color={colors.text} />
+      </Pressable>
     </View>
+  );
+  const showMapButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Show map"
+      onPress={() => setShowMap(true)}
+      hitSlop={8}
+      style={({ pressed }) => [s.mapShow, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name="map-pin" size={18} color={colors.text} />
+      <Text style={s.statusText}>Map</Text>
+    </Pressable>
   );
   // While locked, swallow every touch on the views before it. The buttons are rendered
   // after this, so they stay on top and the lock button keeps receiving touches.
@@ -253,6 +322,25 @@ export default function RideScreen() {
       {lockButton}
       {locked && unlockHint ? <Text style={s.landHint}>Hold</Text> : null}
     </>
+  );
+
+  const portraitActions = (
+    <View style={[s.actions, s.actionsFloat, { bottom: insets.bottom + space.m }]}>
+      {locked ? (
+        <View style={s.lockedHint}>
+          <Text style={s.lockedText}>{unlockHint ? 'Hold the lock to unlock' : 'Screen locked'}</Text>
+        </View>
+      ) : paused || interrupted ? (
+        <>
+          <Button label="Resume" icon="play-arrow" size="large" onPress={onResume} style={{ flex: 1 }} />
+          <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
+        </>
+      ) : (
+        <Button label="Pause" icon="pause" size="large" onPress={onPause} style={{ flex: 1 }} />
+      )}
+      {pinButton}
+      {lockButton}
+    </View>
   );
 
   return (
@@ -293,22 +381,48 @@ export default function RideScreen() {
             {actionButtons}
           </View>
         </View>
+      ) : !showMap && landscape ? (
+        // Numbers only, sideways: the numbers get the room the map had.
+        <View style={s.landRow}>
+          <View style={[s.landInfo, s.landInfoWide]}>
+            <View style={s.plainTop}>
+              {statusIcons}
+              {showMapButton}
+            </View>
+            {bannerView}
+            {navView}
+            {speedView}
+            {landStats(true)}
+          </View>
+          {lockOverlay}
+          <View style={s.landActions}>{actionButtons}</View>
+        </View>
+      ) : !showMap ? (
+        // Numbers only: the whole screen is the sheet.
+        <>
+          <View style={[s.plain, { paddingTop: insets.top + space.s, paddingBottom: insets.bottom + 64 + space.l * 2 }]}>
+            <View style={s.plainTop}>
+              <View style={s.statusBox}>{statusIcons}</View>
+              {showMapButton}
+            </View>
+            {bannerView}
+            {navView}
+            <View style={s.plainBody}>
+              {speedView}
+              <Text style={s.speedLabel}>Current speed</Text>
+              {metricsView}
+            </View>
+          </View>
+          {lockOverlay}
+          {portraitActions}
+        </>
       ) : landscape ? (
         <View style={s.landRow}>
           <View style={s.landInfo}>
             {statusIcons}
             {bannerView}
             {speedView}
-            <View style={s.landStats}>
-              <View style={s.landStatRow}>
-                <Stat label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
-                <Stat label="Ride time" value={duration(ride.movingMs)} />
-              </View>
-              <View style={s.landStatRow}>
-                <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-                <Stat label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
-              </View>
-            </View>
+            {landStats(false)}
           </View>
           <View style={s.landMapCol}>
             {navView}
@@ -336,26 +450,11 @@ export default function RideScreen() {
             {metricsView}
           </View>
           {lockOverlay}
-          <View style={[s.actions, s.actionsFloat, { bottom: insets.bottom + space.m }]}>
-            {locked ? (
-              <View style={s.lockedHint}>
-                <Text style={s.lockedText}>{unlockHint ? 'Hold the lock to unlock' : 'Screen locked'}</Text>
-              </View>
-            ) : paused || interrupted ? (
-              <>
-                <Button label="Resume" icon="play-arrow" size="large" onPress={onResume} style={{ flex: 1 }} />
-                <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
-              </>
-            ) : (
-              <Button label="Pause" icon="pause" size="large" onPress={onPause} style={{ flex: 1 }} />
-            )}
-            {pinButton}
-            {lockButton}
-          </View>
+          {portraitActions}
         </>
       )}
       {pinned ? (
-        <View style={[s.toast, mapFull && { top: insets.top + 56 }]} pointerEvents="none" accessibilityLiveRegion="polite">
+        <View style={[s.toast, (mapFull || !showMap) && { top: insets.top + 56 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <Icon name="map-pin" size={20} color={colors.onPrimary} />
           <Text style={s.toastText}>{pinned}</Text>
         </View>
@@ -366,6 +465,8 @@ export default function RideScreen() {
 
 /** How far the sheet overlaps the bottom of the map. */
 const SHEET_OVERLAP = 24;
+/** From one map corner button down to the next. */
+const MAP_BUTTON_STEP = 50;
 
 const useS = themed(() =>
   StyleSheet.create({
@@ -442,6 +543,21 @@ const useS = themed(() =>
     borderWidth: 1,
     borderColor: colors.border,
   },
+  plain: { flex: 1, paddingHorizontal: space.l, gap: space.s },
+  plainTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  plainBody: { flex: 1, justifyContent: 'center' },
+  mapShow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    paddingHorizontal: space.m,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  landInfoWide: { width: undefined, flex: 1 },
   fullWrap: { flex: 1 },
   mapFull: { ...StyleSheet.absoluteFill },
   fullTop: { position: 'absolute', gap: space.s, alignItems: 'flex-start' },
