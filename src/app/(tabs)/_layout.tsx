@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../ui/components';
 import { colors, useTheme } from '../../ui/theme';
+import { t } from '../../i18n';
 
 /** Room for icon and label above the phone's own buttons (the default 49 cut the labels off). */
 const BAR_HEIGHT = 60;
@@ -40,11 +41,11 @@ export default function TabsLayout() {
         tabBarItemStyle: { paddingTop: 6 },
       }}
     >
-      <Tabs.Screen name="index" options={tab('Ride', 'directions-bike')} />
-      <Tabs.Screen name="routes" options={tab('Routes', 'route')} />
-      <Tabs.Screen name="stats" options={tab('Stats', 'stats')} />
-      <Tabs.Screen name="explore" options={tab('Explorer', 'explore')} />
-      <Tabs.Screen name="settings" options={tab('Settings', 'settings')} />
+      <Tabs.Screen name="index" options={tab(t('Ride'), 'directions-bike')} />
+      <Tabs.Screen name="routes" options={tab(t('Routes'), 'route')} />
+      <Tabs.Screen name="stats" options={tab(t('Stats'), 'stats')} />
+      <Tabs.Screen name="explore" options={tab(t('Explorer'), 'explore')} />
+      <Tabs.Screen name="settings" options={tab(t('Settings'), 'settings')} />
     </Tabs>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from './components';
 import { colors, radius, space, themed } from './theme';
+import { t } from '../i18n';
 
 export type DialogButton = {
   text: string;
@@ -20,7 +21,7 @@ const queue: DialogRequest[] = [];
  * Same arguments as React Native's Alert.alert; without buttons it shows a single OK.
  */
 export function showDialog(title: string, message?: string, buttons?: DialogButton[]) {
-  const req = { title, message, buttons: buttons?.length ? buttons : [{ text: 'OK' }] };
+  const req = { title, message, buttons: buttons?.length ? buttons : [{ text: t('OK') }] };
   if (listener) listener(req);
   else queue.push(req);
 }

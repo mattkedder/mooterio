@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius, space, themed } from '../ui/theme';
 import { bmi, bmiLabel, HEIGHT_MAX, HEIGHT_MIN } from './body';
+import { t } from '../i18n';
 
 /** A typed number, or null when empty or out of range. */
 export function parseNumber(text: string, min: number, max: number): number | null {
@@ -33,15 +34,15 @@ export function BodyFields({
   return (
     <View style={s.root}>
       <View style={s.row}>
-        <Field label="Height" unit="cm" value={height} onChange={onHeight} placeholder="170" bad={!fieldOk(height, h)} a11y="Height in centimetres" />
+        <Field label={t('Height')} unit="cm" value={height} onChange={onHeight} placeholder="170" bad={!fieldOk(height, h)} a11y={t('Height in centimetres')} />
         <Field
-          label="Weight"
+          label={t('Weight')}
           unit="kg"
           value={weight}
           onChange={onWeight}
           placeholder="70"
           bad={!fieldOk(weight, w)}
-          a11y="Body weight in kilograms"
+          a11y={t('Body weight in kilograms')}
           onSubmit={onSubmit}
         />
       </View>
@@ -50,12 +51,12 @@ export function BodyFields({
           <>
             <Text style={s.resultValue}>{index.toFixed(1)}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={s.resultLabel}>Body mass index (BMI / IMT)</Text>
+              <Text style={s.resultLabel}>{t('Body mass index (BMI / IMT)')}</Text>
               <Text style={s.resultText}>{bmiLabel(index)}</Text>
             </View>
           </>
         ) : (
-          <Text style={s.hint}>Fill in both to see your body mass index (BMI / IMT).</Text>
+          <Text style={s.hint}>{t('Fill in both to see your body mass index (BMI / IMT).')}</Text>
         )}
       </View>
     </View>
@@ -83,7 +84,7 @@ function Field(p: {
           keyboardType="decimal-pad"
           maxLength={5}
           placeholder={p.placeholder}
-          placeholderTextColor={colors.text2}
+          placeholderTextColor={colors.text2 + '59'}
           style={s.input}
           accessibilityLabel={p.a11y}
           onSubmitEditing={p.onSubmit}

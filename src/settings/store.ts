@@ -78,6 +78,13 @@ export function useRideMap(): [boolean, (v: boolean) => void] {
   return [useSyncExternalStore(rideMap.subscribe, rideMap.get), rideMap.set];
 }
 
+const rideMapHint = toggle('ride.mapHint', true);
+
+/** The tip next to the ride screen's map switch: shown until the rider uses the switch or closes the tip. */
+export function useRideMapHint(): [boolean, (v: boolean) => void] {
+  return [useSyncExternalStore(rideMapHint.subscribe, rideMapHint.get), rideMapHint.set];
+}
+
 const rideScreenOn = toggle('ride.screenOn', true);
 
 /** Keep the screen on while the ride screen is open. Off = the phone may turn it off; the ride keeps recording. */

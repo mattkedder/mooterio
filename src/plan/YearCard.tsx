@@ -5,6 +5,7 @@ import { Icon } from '../ui/components';
 import { colors, radius, space, themed } from '../ui/theme';
 import type { RiderScore } from './body';
 import { wholeDistance, type Plan, type YearProgress } from './plan';
+import { t, tr } from '../i18n';
 
 /** The year's goal as a bar, with a mark where an even pace would be today. Tap to plan again. */
 export function YearCard({
@@ -23,14 +24,14 @@ export function YearCard({
   const gapM = progress.paceM - progress.doneM;
   const status =
     progress.startsInDays > 0
-      ? `Starts in ${progress.startsInDays} day${progress.startsInDays === 1 ? '' : 's'}`
+      ? t(progress.startsInDays === 1 ? 'Starts in {n} day' : 'Starts in {n} days', { n: progress.startsInDays })
       : done
-        ? 'Goal reached!'
+        ? t('Goal reached!')
         : gapM > plan.weekM
-          ? `${wholeDistance(gapM, units)} behind pace`
+          ? t('{distance} behind pace', { distance: wholeDistance(gapM, units) })
           : gapM < -plan.weekM
-            ? `${wholeDistance(-gapM, units)} ahead of pace`
-            : 'On pace';
+            ? t('{distance} ahead of pace', { distance: wholeDistance(-gapM, units) })
+            : t('On pace');
   const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%` as const;
 
   return (
@@ -38,12 +39,23 @@ export function YearCard({
       style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}
       onPress={() => router.push('/plan?from=home')}
       accessibilityRole="button"
-      accessibilityLabel={`${plan.year} goal: ${wholeDistance(progress.doneM, units)} of ${wholeDistance(plan.yearM, units)}. ${status}. ${plan.title}. Rider score ${rider.score}, ${rider.label}. Change plan`}
+      accessibilityLabel={t(
+        '{year} goal: {done} of {goal}. {status}. {title}. Rider score {score}, {label}. Change plan',
+        {
+          year: plan.year,
+          done: wholeDistance(progress.doneM, units),
+          goal: wholeDistance(plan.yearM, units),
+          status,
+          title: tr(plan.title),
+          score: rider.score,
+          label: rider.label,
+        }
+      )}
     >
       <View style={s.head}>
         <Icon name="trophy" size={20} color={colors.primary} />
         <Text style={s.label}>
-          {plan.year} · {plan.title}
+          {plan.year} · {tr(plan.title)}
         </Text>
         <Icon name="chevron-right" color={colors.text2} />
       </View>
@@ -57,7 +69,7 @@ export function YearCard({
       <View style={s.foot}>
         <Text style={[s.sub, { flex: 1 }]}>{status}</Text>
         <Text style={s.sub}>
-          Rider score <Text style={s.score}>{rider.score}</Text> · {rider.label}
+          {t('Rider score')} <Text style={s.score}>{rider.score}</Text> · {rider.label}
         </Text>
       </View>
     </Pressable>
@@ -72,12 +84,12 @@ export function SetGoalCard({ year }: { year: number }) {
       style={({ pressed }) => [s.card, s.invite, pressed && { opacity: 0.7 }]}
       onPress={() => router.push('/plan?from=home')}
       accessibilityRole="button"
-      accessibilityLabel={`Set your ${year} goal. 4 quick questions`}
+      accessibilityLabel={t('Set your {year} goal. 4 quick questions', { year })}
     >
       <Icon name="trophy" size={28} color={colors.primary} />
       <View style={{ flex: 1 }}>
-        <Text style={s.inviteTitle}>Set your {year} goal</Text>
-        <Text style={s.sub}>4 quick questions · less than a minute</Text>
+        <Text style={s.inviteTitle}>{t('Set your {year} goal', { year })}</Text>
+        <Text style={s.sub}>{t('4 quick questions · less than a minute')}</Text>
       </View>
       <Icon name="chevron-right" color={colors.text2} />
     </Pressable>

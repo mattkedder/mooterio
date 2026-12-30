@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { defaultTitle, deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
+import { defaultTitle, isDefaultTitle, deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
 import { saveFitToFolder, uploadViaWebsite } from '../../connect/upload';
 import { BADGES, TIERS } from '../../explore/engine';
@@ -27,6 +27,7 @@ import { Body, Button, Icon, IconButton, ListGroup, ListItem, Stat } from '../..
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, shortDate, speedUnit, speedValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
+import { t, tr } from '../../i18n';
 
 /** How far the sheet overlaps the bottom of the map. */
 const OVERLAP = 24;
@@ -80,8 +81,8 @@ export default function Summary() {
     return (
       <SafeAreaView style={s.root}>
         <View style={s.scroll}>
-          <Body>This ride no longer exists.</Body>
-          <Button label="Back" onPress={() => router.replace('/stats')} />
+          <Body>{t('This ride no longer exists.')}</Body>
+          <Button label={t('Back')} onPress={() => router.replace('/stats')} />
         </View>
       </SafeAreaView>
     );
@@ -96,17 +97,17 @@ export default function Summary() {
     try {
       await shareRideGpx(ride.id);
     } catch (e) {
-      showDialog('Could not share GPX', String(e));
+      showDialog(t('Could not share GPX'), String(e));
     } finally {
       setSharing(false);
     }
   };
 
   const onFit = () =>
-    showDialog('Export FIT', 'For uploading this ride to Strava, Komoot or Garmin Connect.', [
-      { text: 'Save to folder', onPress: () => saveFitToFolder(ride.id) },
-      { text: 'Share', onPress: () => shareRideFit(ride.id).catch((e) => showDialog('Could not share FIT', String(e))) },
-      { text: 'Cancel', style: 'cancel' },
+    showDialog(t('Export FIT'), t('For uploading this ride to Strava, Komoot or Garmin Connect.'), [
+      { text: t('Save to folder'), onPress: () => saveFitToFolder(ride.id) },
+      { text: t('Share'), onPress: () => shareRideFit(ride.id).catch((e) => showDialog(t('Could not share FIT'), String(e))) },
+      { text: t('Cancel'), style: 'cancel' },
     ]);
 
   const onStrava = async () => {
@@ -124,7 +125,7 @@ export default function Summary() {
     try {
       setStravaId(await uploadRideToStrava(ride.id));
     } catch (e) {
-      showDialog('Strava upload failed', e instanceof Error ? e.message : String(e));
+      showDialog(t('Strava upload failed'), e instanceof Error ? e.message : String(e));
     } finally {
       setUploading(false);
     }
@@ -138,17 +139,19 @@ export default function Summary() {
     }
     const made = rideToRoute(segments);
     if (!made) {
-      showDialog('Ride too short', 'There is not enough track to make a route.');
+      showDialog(t('Ride too short'), t('There is not enough track to make a route.'));
       return;
     }
     // "Morning ride" says little in a list of routes: add the date.
-    const name = title.trim() && title.trim() !== defaultTitle(ride.startedAt) ? title : `${defaultTitle(ride.startedAt)}, ${shortDate(ride.startedAt)}`;
+    const name = title.trim() && !isDefaultTitle(title.trim(), ride.startedAt) ? title : `${defaultTitle(ride.startedAt)}, ${shortDate(ride.startedAt)}`;
     const newId = saveRideAsRoute(ride.id, name, made.points);
     router.push(`/route/${newId}`);
     if (made.gapM) {
       showDialog(
-        'Part of this ride is missing',
-        `GPS was off for ${distanceValue(made.gapM, units)} ${distanceUnit(units)}. The route has a straight line there, so follow the road instead.`
+        t('Part of this ride is missing'),
+        t('GPS was off for {distance}. The route has a straight line there, so follow the road instead.', {
+          distance: `${distanceValue(made.gapM, units)} ${distanceUnit(units)}`,
+        })
       );
     }
   };
@@ -156,10 +159,10 @@ export default function Summary() {
   const onKomoot = () => uploadViaWebsite(ride.id, 'komoot');
 
   const onDelete = () =>
-    showDialog('Delete this ride?', 'Copies already shared elsewhere are not affected.', [
-      { text: 'Cancel', style: 'cancel' },
+    showDialog(t('Delete this ride?'), t('Copies already shared elsewhere are not affected.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: () => {
           deleteRide(ride.id);
@@ -170,9 +173,9 @@ export default function Summary() {
 
   const onMenu = () =>
     showDialog(ride.title, undefined, [
-      { text: 'Share GPX', onPress: onShare },
-      { text: 'Delete ride', style: 'destructive', onPress: onDelete },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('Share GPX'), onPress: onShare },
+      { text: t('Delete ride'), style: 'destructive', onPress: onDelete },
+      { text: t('Cancel'), style: 'cancel' },
     ]);
 
   return (
@@ -203,15 +206,15 @@ export default function Summary() {
         <View style={[s.mapArea, { height: mapH - OVERLAP }]} pointerEvents="box-none">
           <View style={[s.top, { top: insets.top + space.s }]}>
             <View style={s.round}>
-              <IconButton icon="arrow-back" label="Back to stats" onPress={close} />
+              <IconButton icon="arrow-back" label={t('Back to stats')} onPress={close} />
             </View>
             <View style={s.right}>
               <View style={s.round}>
-                <IconButton icon="maximize" label="Full map" onPress={() => setFull(true)} />
+                <IconButton icon="maximize" label={t('Full map')} onPress={() => setFull(true)} />
               </View>
               {sample ? null : (
                 <View style={s.round}>
-                  <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+                  <IconButton icon="more-vert" label={t('More options')} onPress={onMenu} />
                 </View>
               )}
             </View>
@@ -228,14 +231,14 @@ export default function Summary() {
               onChangeText={setTitle}
               onEndEditing={() => renameRide(ride.id, title)}
               style={s.title}
-              accessibilityLabel="Ride title"
+              accessibilityLabel={t('Ride title')}
               returnKeyType="done"
               maxLength={60}
             />
             <View style={s.savedRow}>
               <Icon name={sample ? 'info-outline' : 'check-circle'} size={16} color={colors.primary} />
               <Text style={s.date}>
-                {sample ? 'Sample ride · not counted in your stats' : `${rideDate(ride.startedAt)} · ${duration(elapsed)} total`}
+                {sample ? t('Sample ride · not counted in your stats') : t('{date} · {time} total', { date: rideDate(ride.startedAt), time: duration(elapsed) })}
               </Text>
             </View>
           </View>
@@ -246,23 +249,23 @@ export default function Summary() {
           </Text>
 
           <View style={s.stats}>
-            <Stat label="Ride time" value={duration(ride.movingMs)} />
-            <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-            <Stat label="Max speed" value={speedValue(cleanMax || null, units)} unit={speedUnit(units)} />
+            <Stat label={t('Ride time')} value={duration(ride.movingMs)} />
+            <Stat label={t('Avg speed')} value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+            <Stat label={t('Max speed')} value={speedValue(cleanMax || null, units)} unit={speedUnit(units)} />
           </View>
           <View style={s.stats}>
             <Stat
-              label="Climb"
+              label={t('Climb')}
               value={elev ? elevationValue(elev.summary.gainM, units) : '—'}
               unit={elev ? elevationUnit(units) : undefined}
             />
             <Stat
-              label="Descent"
+              label={t('Descent')}
               value={elev ? elevationValue(elev.summary.lossM, units) : '—'}
               unit={elev ? elevationUnit(units) : undefined}
             />
             <Stat
-              label="Calories"
+              label={t('Calories')}
               value={weightKg ? String(Math.round(rideKcal(ride.movingMs, ride.distanceM, weightKg))) : '—'}
               unit={weightKg ? 'kcal' : undefined}
             />
@@ -270,13 +273,13 @@ export default function Summary() {
           {elev ? <ElevationProfile elev={elev} units={units} {...em.profile} /> : null}
 
           {newRecords.length ? (
-            <View style={s.soft} accessible accessibilityLabel={`New personal record: ${newRecords.map((k) => RECORD_LABEL[k]).join(', ')}`}>
+            <View style={s.soft} accessible accessibilityLabel={t('New personal record: {list}', { list: newRecords.map((k) => tr(RECORD_LABEL[k])).join(', ') })}>
               <View style={s.softIcon}>
                 <Icon name="trophy" size={24} color={colors.onFill} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.softTitle}>New personal record</Text>
-                <Text style={s.xpLine}>{newRecords.map((k) => RECORD_LABEL[k]).join(' · ')}</Text>
+                <Text style={s.softTitle}>{t('New personal record')}</Text>
+                <Text style={s.xpLine}>{newRecords.map((k) => tr(RECORD_LABEL[k])).join(' · ')}</Text>
               </View>
             </View>
           ) : null}
@@ -287,23 +290,23 @@ export default function Summary() {
               <View style={{ flex: 1, gap: 2 }}>
                 {gain.newTiles > 0 ? (
                   <Text style={s.xpLine}>
-                    {gain.newTiles} new squares
-                    {gain.newAreas ? ` · ${gain.newAreas} new ${gain.newAreas > 1 ? 'areas' : 'area'}` : ''}
-                    {gain.newRegions ? ` · ${gain.newRegions} new ${gain.newRegions > 1 ? 'regions' : 'region'}` : ''}
+                    {t('{n} new squares', { n: gain.newTiles })}
+                    {gain.newAreas ? ` · ${t(gain.newAreas > 1 ? '{n} new areas' : '{n} new area', { n: gain.newAreas })}` : ''}
+                    {gain.newRegions ? ` · ${t(gain.newRegions > 1 ? '{n} new regions' : '{n} new region', { n: gain.newRegions })}` : ''}
                   </Text>
                 ) : null}
-                {gain.square ? <Text style={s.xpLine}>Max square grew to {gain.square}×{gain.square}</Text> : null}
+                {gain.square ? <Text style={s.xpLine}>{t('Max square grew to {size}×{size}', { size: gain.square })}</Text> : null}
                 {gain.stops.map((st) => (
                   <Text key={st} style={[s.xpLine, s.xpBadge]}>
-                    Journey: reached {st}
+                    {t('Journey: reached {place}', { place: tr(st) })}
                   </Text>
                 ))}
                 {gain.badges.map((b) => (
                   <Text key={`${b.code}${b.tier}`} style={[s.xpLine, s.xpBadge]}>
-                    Badge: {BADGES.find((x) => x.code === b.code)?.name} · {TIERS[b.tier - 1]}
+                    {t('Badge: {name} · {tier}', { name: tr(BADGES.find((x) => x.code === b.code)?.name ?? ''), tier: tr(TIERS[b.tier - 1]) })}
                   </Text>
                 ))}
-                {!gain.newTiles && !gain.square && !gain.stops.length && !gain.badges.length ? <Text style={s.xpLine}>Ride completed</Text> : null}
+                {!gain.newTiles && !gain.square && !gain.stops.length && !gain.badges.length ? <Text style={s.xpLine}>{t('Ride completed')}</Text> : null}
               </View>
               <Icon name="chevron-right" color={colors.text2} />
             </Pressable>
@@ -314,10 +317,10 @@ export default function Summary() {
               <ListItem
                 icon="gps-off"
                 tone="warning"
-                label="GPS lost"
+                label={t('GPS lost')}
                 value={`${ride.gapCount}×`}
                 valueTone="warning"
-                onPress={() => showDialog('GPS was lost', 'Gaps longer than 30 seconds are not counted in distance.')}
+                onPress={() => showDialog(t('GPS was lost'), t('Gaps longer than 30 seconds are not counted in distance.'))}
               />
             </ListGroup>
           ) : null}
@@ -326,22 +329,22 @@ export default function Summary() {
           <ListGroup>
             <ListItem
               icon="route"
-              label={routeId ? 'Saved as route' : 'Save as route'}
-              value={routeId ? 'Open' : undefined}
+              label={routeId ? t('Saved as route') : t('Save as route')}
+              value={routeId ? t('Open') : undefined}
               onPress={onSaveRoute}
             />
-            <ListItem icon="share" label="Share image" onPress={() => router.push(`/share/${ride.id}`)} />
+            <ListItem icon="share" label={t('Share image')} onPress={() => router.push(`/share/${ride.id}`)} />
             <ListItem
               icon="upload"
-              label="Upload to Strava"
+              label={t('Upload to Strava')}
               logo="strava"
-              value={uploading ? 'Uploading…' : stravaId ? '✓ Uploaded' : athlete ? 'Upload' : 'Save & open'}
+              value={uploading ? t('Uploading…') : stravaId ? t('✓ Uploaded') : athlete ? t('Upload') : t('Save & open')}
               valueTone={stravaId ? 'good' : undefined}
               onPress={onStrava}
             />
-            <ListItem icon="file-download" label="Upload to Komoot" logo="komoot" value="Save & open" onPress={onKomoot} />
-            <ListItem icon="file-download" label="Export GPX" value={sharing ? '…' : undefined} onPress={onShare} />
-            <ListItem icon="file-download" label="Export FIT" onPress={onFit} />
+            <ListItem icon="file-download" label={t('Upload to Komoot')} logo="komoot" value={t('Save & open')} onPress={onKomoot} />
+            <ListItem icon="file-download" label={t('Export GPX')} value={sharing ? '…' : undefined} onPress={onShare} />
+            <ListItem icon="file-download" label={t('Export FIT')} onPress={onFit} />
           </ListGroup>
           )}
         </View>
@@ -352,13 +355,13 @@ export default function Summary() {
       {full ? (
         <View style={[s.top, { top: insets.top + space.s }]} pointerEvents="box-none">
           <View style={s.round}>
-            <IconButton icon="minimize" label="Back to details" onPress={() => setFull(false)} />
+            <IconButton icon="minimize" label={t('Back to details')} onPress={() => setFull(false)} />
           </View>
         </View>
       ) : null}
 
       <View style={[s.footer, { paddingBottom: insets.bottom + space.m }, full && s.hidden]}>
-        <Button label="Done" icon="check" size="large" onPress={close} />
+        <Button label={t('Done')} icon="check" size="large" onPress={close} />
       </View>
     </View>
   );

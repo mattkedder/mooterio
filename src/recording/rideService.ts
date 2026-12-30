@@ -10,6 +10,7 @@ import {
 import { breakSegment } from '../metrics/engine';
 import { clearInterruption, isStalled, saveActiveRide } from './interruption';
 import { LOCATION_TASK } from './task';
+import { t } from '../i18n';
 
 export type PermissionResult = 'granted' | 'denied' | 'blocked' | 'services-off';
 
@@ -59,8 +60,8 @@ async function startUpdates() {
     // instead of every second. With the ride screen open, points arrive right away as before.
     deferredUpdatesInterval: BACKGROUND_BATCH_MS,
     foregroundService: {
-      notificationTitle: 'Mooterio is recording your ride',
-      notificationBody: 'Tap to open the ride screen',
+      notificationTitle: t('Mooterio is recording your ride'),
+      notificationBody: t('Tap to open the ride screen'),
       notificationColor: '#C6F65A',
       killServiceOnDestroy: false,
     },

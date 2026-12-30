@@ -6,6 +6,7 @@ import { Icon } from './components';
 import { showDialog } from './Dialog';
 import { distanceUnit, distanceValue } from './format';
 import { colors, radius, space, themed } from './theme';
+import { t } from '../i18n';
 
 const KM = 1000;
 const MI = 1609.344;
@@ -14,7 +15,7 @@ const MI = 1609.344;
 export function pickGoal(units: Units, onDone: (m: number | null) => void) {
   const metric = units === 'metric';
   const opts = metric ? [25, 50, 75, 100, 150] : [15, 30, 50, 75, 100];
-  showDialog('Weekly goal', 'Distance to ride each week (Monday to Sunday).', [
+  showDialog(t('Weekly goal'), t('Distance to ride each week (Monday to Sunday).'), [
     ...opts.map((v) => ({
       text: `${v} ${metric ? 'km' : 'mi'}`,
       onPress: () => {
@@ -24,13 +25,13 @@ export function pickGoal(units: Units, onDone: (m: number | null) => void) {
       },
     })),
     {
-      text: 'No goal',
+      text: t('No goal'),
       onPress: () => {
         setGoalM(null);
         onDone(null);
       },
     },
-    { text: 'Cancel', style: 'cancel' },
+    { text: t('Cancel'), style: 'cancel' },
   ]);
 }
 
@@ -51,7 +52,7 @@ export function GoalCard({ goal, streak, units, onChange }: Props) {
   const ratio = goal ? Math.min(1, goal.ratio) : 0;
   const done = goal !== null && goal.ratio >= 1;
   const unit = distanceUnit(units);
-  const streakText = streak > 0 ? `${streak} week${streak === 1 ? '' : 's'} in a row` : 'Ride this week to start a streak';
+  const streakText = streak > 0 ? t(streak === 1 ? '{n} week in a row' : '{n} weeks in a row', { n: streak }) : t('Ride this week to start a streak');
 
   return (
     <Pressable
@@ -60,8 +61,12 @@ export function GoalCard({ goal, streak, units, onChange }: Props) {
       accessibilityRole="button"
       accessibilityLabel={
         goal
-          ? `Weekly goal: ${distanceValue(goal.doneM, units)} of ${distanceValue(goal.goalM, units)} ${unit}. ${streakText}. Change goal`
-          : `Set a weekly goal. ${streakText}`
+          ? t('Weekly goal: {done} of {goal}. {streak}. Change goal', {
+              done: distanceValue(goal.doneM, units),
+              goal: `${distanceValue(goal.goalM, units)} ${unit}`,
+              streak: streakText,
+            })
+          : t('Set a weekly goal. {streak}', { streak: streakText })
       }
     >
       <View style={{ width: size, height: size }}>
@@ -95,12 +100,12 @@ export function GoalCard({ goal, streak, units, onChange }: Props) {
             <Text style={s.main}>
               {distanceValue(goal.doneM, units)} / {distanceValue(goal.goalM, units)} {unit}
             </Text>
-            <Text style={s.sub}>{done ? 'Weekly goal reached!' : `${distanceValue(goal.goalM - goal.doneM, units)} ${unit} to go this week`}</Text>
+            <Text style={s.sub}>{done ? t('Weekly goal reached!') : t('{distance} to go this week', { distance: `${distanceValue(goal.goalM - goal.doneM, units)} ${unit}` })}</Text>
           </>
         ) : (
           <>
-            <Text style={s.main}>Set a weekly goal</Text>
-            <Text style={s.sub}>Give each ride a purpose</Text>
+            <Text style={s.main}>{t('Set a weekly goal')}</Text>
+            <Text style={s.sub}>{t('Give each ride a purpose')}</Text>
           </>
         )}
         <View style={s.streak}>

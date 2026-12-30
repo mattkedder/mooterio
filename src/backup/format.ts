@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Mooterio backup file: every saved ride (with its GPS track), route, spot and a few settings,
  * as one JSON file. Pure functions: parsing, checking and deciding what an import adds.
@@ -54,7 +55,7 @@ export type Backup = {
 };
 
 /** Settings worth carrying to another phone (not tokens, folders or caches). */
-export const BACKUP_SETTINGS = ['units', 'weightKg', 'goal.weekM', 'theme'] as const;
+export const BACKUP_SETTINGS = ['units', 'weightKg', 'heightCm', 'goal.weekM', 'plan.v1', 'theme'] as const;
 
 export function backupFileName(now: number): string {
   const d = new Date(now);
@@ -68,12 +69,12 @@ export function parseBackup(text: string): Backup {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('This is not a Mooterio backup file.');
+    throw new Error(t('This is not a Mooterio backup file.'));
   }
   const b = data as Partial<Backup> | null;
-  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.rides)) throw new Error('This is not a Mooterio backup file.');
+  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.rides)) throw new Error(t('This is not a Mooterio backup file.'));
   if (typeof b.format !== 'number' || b.format > BACKUP_FORMAT) {
-    throw new Error('This backup comes from a newer Mooterio. Update the app, then import it again.');
+    throw new Error(t('This backup comes from a newer Mooterio. Update the app, then import it again.'));
   }
   return {
     app: BACKUP_APP,

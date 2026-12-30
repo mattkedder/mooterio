@@ -19,6 +19,7 @@ import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from "./mapStyle";
 import { Map } from "./SafeMap";
 import { endpointsGeoJSON, trackBounds, trackGeoJSON } from "./track";
+import { t } from '../i18n';
 
 type Point = { lat: number; lon: number };
 
@@ -146,10 +147,10 @@ export const RideMap = memo(function RideMap({
       <View
         style={[s.root, s.empty, style]}
         accessible
-        accessibilityLabel="No GPS track recorded"
+        accessibilityLabel={t('No GPS track recorded')}
       >
         <Icon name="gps-off" size={28} color={colors.text2} />
-        <Text style={s.emptyText}>No GPS track</Text>
+        <Text style={s.emptyText}>{t('No GPS track')}</Text>
       </View>
     );
   }
@@ -168,7 +169,7 @@ export const RideMap = memo(function RideMap({
           zoom.current = e.nativeEvent.zoom;
         }}
         accessibilityLabel={
-          mode === "live" ? "Map with your route so far" : "Map of this ride"
+          mode === "live" ? t('Map with your route so far') : t('Map of this ride')
         }
       >
         <Images images={{ "route-arrow": ROUTE_ARROW }} />
@@ -288,12 +289,12 @@ export const RideMap = memo(function RideMap({
       {full ? (
         <View style={[s.controls, { top: controlsInset.top, bottom: controlsInset.bottom }]} pointerEvents="box-none">
           <View style={s.ctlGroup}>
-            <IconButton icon="plus" label="Zoom in" onPress={() => zoomBy(1)} />
+            <IconButton icon="plus" label={t('Zoom in')} onPress={() => zoomBy(1)} />
             <View style={s.ctlLine} />
-            <IconButton icon="minus" label="Zoom out" onPress={() => zoomBy(-1)} />
+            <IconButton icon="minus" label={t('Zoom out')} onPress={() => zoomBy(-1)} />
           </View>
           <View style={s.ctlGroup}>
-            <IconButton icon="fit-all" label="Show the whole track" onPress={() => fitAll()} />
+            <IconButton icon="fit-all" label={t('Show the whole track')} onPress={() => fitAll()} />
           </View>
         </View>
       ) : null}

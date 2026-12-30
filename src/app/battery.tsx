@@ -9,6 +9,7 @@ import { isXiaomi } from '../report/phone';
 import { Body, Button, Card, Icon, Title } from '../ui/components';
 import { colors, space, themed } from '../ui/theme';
 import { showDialog } from '../ui/Dialog';
+import { t } from '../i18n';
 
 export default function BatteryScreen() {
   const s = useS();
@@ -31,7 +32,7 @@ export default function BatteryScreen() {
       if (!getActiveRide()) await startRide();
       router.replace('/ride');
     } catch (e) {
-      showDialog('Could not start recording', String(e));
+      showDialog(t('Could not start recording'), String(e));
     }
   };
 
@@ -43,16 +44,16 @@ export default function BatteryScreen() {
         <View style={[s.iconCircle, { backgroundColor: fixed ? colors.soft : colors.warning + '22' }]}>
           <Icon name={fixed ? 'battery-full' : 'battery-alert'} size={40} color={fixed ? colors.onSoft : colors.warning} />
         </View>
-        <Title>{fixed ? 'All set' : 'Turn off battery saving'}</Title>
+        <Title>{fixed ? t('All set') : t('Turn off battery saving')}</Title>
         {fixed ? (
           <Body>
             {isXiaomi()
-              ? 'Also turn on Autostart for Mooterio in your phone settings, so a long ride is not cut off.'
-              : 'Rides keep recording with the screen off.'}
+              ? t('Also turn on Autostart for Mooterio in your phone settings, so a long ride is not cut off.')
+              : t('Rides keep recording with the screen off.')}
           </Body>
         ) : (
           <>
-            <Body>Otherwise Android may stop your ride when the screen is off.</Body>
+            <Body>{t('Otherwise Android may stop your ride when the screen is off.')}</Body>
             <Card>
               {batterySteps().map((step, i) => (
                 <View key={i} style={s.step}>
@@ -61,17 +62,17 @@ export default function BatteryScreen() {
                 </View>
               ))}
             </Card>
-            <Button label="Open battery settings" icon="open-in-new" variant="secondary" onPress={openBatterySettings} />
+            <Button label={t('Open battery settings')} icon="open-in-new" variant="secondary" onPress={openBatterySettings} />
           </>
         )}
       </ScrollView>
       <View style={s.footer}>
         {fromSettings ? (
-          <Button label="Done" icon="check" size="large" onPress={() => router.back()} />
+          <Button label={t('Done')} icon="check" size="large" onPress={() => router.back()} />
         ) : (
           <>
-            <Button label={fixed ? 'Start ride' : 'Start anyway'} icon="play-arrow" size="large" onPress={start} />
-            <Button label="Not now" variant="secondary" onPress={() => router.back()} />
+            <Button label={fixed ? t('Start ride') : t('Start anyway')} icon="play-arrow" size="large" onPress={start} />
+            <Button label={t('Not now')} variant="secondary" onPress={() => router.back()} />
           </>
         )}
       </View>

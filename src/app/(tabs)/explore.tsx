@@ -10,6 +10,7 @@ import { Icon, ListGroup, ListItem } from '../../ui/components';
 import { showDialog } from '../../ui/Dialog';
 import { distanceUnit, distanceValue } from '../../ui/format';
 import { colors, radius, space, themed } from '../../ui/theme';
+import { t, tr } from '../../i18n';
 
 const TIER_COLORS = ['#C8803E', '#A9B4BE', '#E6B422', '#7FD3E6'];
 const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
@@ -40,32 +41,42 @@ export default function Explore() {
 
   const explainXp = () =>
     showDialog(
-      'How XP works',
-      `XP rewards exploring, not speed.\n\n• Ride of 1 km or more: +${XP.ride}\n• New square (~500 m): +${XP.newTile}, max ${XP.maxTilesPerRide} per ride\n• New area (~5 km): +${XP.newArea}\n• New region (~50 km): +${XP.newRegion}\n• Max square grows: +${XP.squareStep}\n• Journey stop reached: +${XP.stop}\n• New spot: +${XP.spot}\n• Badge tier: +${XP.tier.join(' / ')}`
+      t('How XP works'),
+      [
+        `${t('XP rewards exploring, not speed.')}\n`,
+        t('Ride of 1 km or more: +{n}', { n: XP.ride }),
+        t('New square (~500 m): +{n}, max {max} per ride', { n: XP.newTile, max: XP.maxTilesPerRide }),
+        t('New area (~5 km): +{n}', { n: XP.newArea }),
+        t('New region (~50 km): +{n}', { n: XP.newRegion }),
+        t('Max square grows: +{n}', { n: XP.squareStep }),
+        t('Journey stop reached: +{n}', { n: XP.stop }),
+        t('New spot: +{n}', { n: XP.spot }),
+        t('Badge tier: +{n}', { n: XP.tier.join(' / ') }),
+      ].join('\n• ')
     );
   const explainJourney = () =>
     showDialog(
-      'Lifetime journey',
-      `Every ride moves you along, using your total distance. Rough road distances from Jakarta.\n\n${JOURNEY.slice(1)
-        .map((st, i) => `${i + 1 <= j.reached ? '✓' : '○'}  ${st.name} · ${km(st.km)}`)
+      t('Lifetime journey'),
+      `${t('Every ride moves you along, using your total distance. Rough road distances from Jakarta.')}\n\n${JOURNEY.slice(1)
+        .map((st, i) => `${i + 1 <= j.reached ? '✓' : '○'}  ${tr(st.name)} · ${km(st.km)}`)
         .join('\n')}`
     );
   const explainBadge = (code: string) => {
     const b = BADGES.find((x) => x.code === code)!;
     const mine = p.badges.find((x) => x.code === code)!;
     showDialog(
-      b.name,
-      `${fmt(mine.value)} ${b.unit} so far.\n\n${b.steps
-        .map((step, i) => `${i < mine.tier ? '✓' : '○'}  ${TIERS[i]}: ${fmt(step)} ${b.unit}`)
+      tr(b.name),
+      `${t('{n} {unit} so far.', { n: fmt(mine.value), unit: tr(b.unit) })}\n\n${b.steps
+        .map((step, i) => `${i < mine.tier ? '✓' : '○'}  ${tr(TIERS[i])}: ${fmt(step)} ${tr(b.unit)}`)
         .join('\n')}`
     );
   };
 
   const stats: [string, string][] = [
-    ['Squares', fmt(p.tiles.length)],
-    ['Max square', p.square.size ? `${p.square.size}×${p.square.size}` : '—'],
-    ['Areas', fmt(p.areas)],
-    ['Regions', fmt(p.regions)],
+    [t('Squares'), fmt(p.tiles.length)],
+    [t('Max square'), p.square.size ? `${p.square.size}×${p.square.size}` : '—'],
+    [t('Areas'), fmt(p.areas)],
+    [t('Regions'), fmt(p.regions)],
   ];
 
   return (
@@ -93,10 +104,10 @@ export default function Explore() {
           style={[s.mapTap, { height: mapH - OVERLAP }]}
           onPress={() => router.push('/squares')}
           accessibilityRole="button"
-          accessibilityLabel="Open the explored map"
+          accessibilityLabel={t('Open the explored map')}
         >
           <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
-            <Text style={s.title}>Explorer</Text>
+            <Text style={s.title}>{t('Explorer')}</Text>
             <View style={s.mapOpen}>
               <Icon name="maximize" size={20} color={colors.text} />
             </View>
@@ -109,16 +120,16 @@ export default function Explore() {
             style={({ pressed }) => [s.level, pressed && s.pressed]}
             onPress={explainXp}
             accessibilityRole="button"
-            accessibilityLabel={`Level ${lv.n}, ${lv.name}, ${p.xp} XP`}
+            accessibilityLabel={t('Level {n}, {name}, {xp} XP', { n: lv.n, name: tr(lv.name), xp: p.xp })}
           >
             <View style={s.row}>
               <View style={s.levelBadge}>
                 <Text style={s.levelBadgeText}>{lv.n}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.cardTitle}>{lv.name}</Text>
+                <Text style={s.cardTitle}>{tr(lv.name)}</Text>
                 <Text style={s.sub}>
-                  {fmt(p.xp)} XP · {fmt(lv.next - p.xp)} to level {lv.n + 1}
+                  {t('{xp} XP · {left} to level {n}', { xp: fmt(p.xp), left: fmt(lv.next - p.xp), n: lv.n + 1 })}
                 </Text>
               </View>
               <Icon name="info-outline" size={20} color={colors.text2} />
@@ -141,15 +152,19 @@ export default function Explore() {
             style={({ pressed }) => [s.tile, pressed && s.pressed]}
             onPress={explainJourney}
             accessibilityRole="button"
-            accessibilityLabel={`Journey: ${km(p.km)} ridden${j.to ? `, next stop ${j.to.name}` : ''}`}
+            accessibilityLabel={
+              j.to
+                ? t('Journey: {distance} ridden, next stop {place}', { distance: km(p.km), place: tr(j.to.name) })
+                : t('Journey: {distance} ridden', { distance: km(p.km) })
+            }
           >
             <View style={s.row}>
               <View style={s.iconWrap}>
                 <Icon name="route" size={22} color={colors.onSoft} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.cardTitle}>{j.to ? `${j.from.name} → ${j.to.name}` : j.from.name}</Text>
-                <Text style={s.sub}>{j.to ? `${km(j.to.km - p.km)} to go` : 'Journey complete'}</Text>
+                <Text style={s.cardTitle}>{j.to ? `${tr(j.from.name)} → ${tr(j.to.name)}` : tr(j.from.name)}</Text>
+                <Text style={s.sub}>{j.to ? t('{distance} to go', { distance: km(j.to.km - p.km) }) : t('Journey complete')}</Text>
               </View>
             </View>
             <View style={s.bar}>
@@ -157,7 +172,7 @@ export default function Explore() {
             </View>
           </Pressable>
 
-          <Text style={s.section}>Badges</Text>
+          <Text style={s.section}>{t('Badges')}</Text>
           <View style={s.badges}>
             {BADGES.map((b) => {
               const mine = p.badges.find((x) => x.code === b.code)!;
@@ -170,13 +185,13 @@ export default function Explore() {
                   style={({ pressed }) => [s.badge, pressed && s.pressed]}
                   onPress={() => explainBadge(b.code)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${b.name}: ${tier ? TIERS[tier - 1] : 'locked'}`}
+                  accessibilityLabel={`${tr(b.name)}: ${tier ? tr(TIERS[tier - 1]) : t('locked')}`}
                 >
                   <View style={[s.badgeIcon, { backgroundColor: tier ? color + '33' : colors.bg }]}>
                     <Icon name={tier ? 'trophy' : 'lock'} size={22} color={color} />
                   </View>
                   <Text style={[s.badgeName, !tier && s.dim]} numberOfLines={1}>
-                    {b.name}
+                    {tr(b.name)}
                   </Text>
                   <View style={s.dots}>
                     {TIERS.map((_, i) => (
@@ -184,14 +199,14 @@ export default function Explore() {
                     ))}
                   </View>
                   <Text style={s.badgeHow} numberOfLines={1}>
-                    {next !== undefined ? `${fmt(mine.value)}/${fmt(next)}` : TIERS[3]}
+                    {next !== undefined ? `${fmt(mine.value)}/${fmt(next)}` : tr(TIERS[3])}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
 
-          <Text style={s.section}>Spots</Text>
+          <Text style={s.section}>{t('Spots')}</Text>
           {spots.length ? (
             <ListGroup>
               {spots.map((sp) => (
@@ -199,7 +214,7 @@ export default function Explore() {
                   key={sp.id}
                   icon="map-pin"
                   label={sp.name}
-                  value={CATEGORIES.find((c) => c.id === sp.category)?.label}
+                  value={tr(CATEGORIES.find((c) => c.id === sp.category)?.label ?? '')}
                   onPress={() => router.push(`/spot/${sp.id}`)}
                 />
               ))}
@@ -207,7 +222,7 @@ export default function Explore() {
           ) : (
             <View style={s.empty}>
               <Icon name="map-pin" color={colors.text2} />
-              <Text style={s.emptyText}>Tap the pin while riding to save a spot.</Text>
+              <Text style={s.emptyText}>{t('Tap the pin while riding to save a spot.')}</Text>
             </View>
           )}
         </View>

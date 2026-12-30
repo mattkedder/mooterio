@@ -5,6 +5,7 @@ import type { Units } from '../domain/types';
 import type { ProfilePoint } from '../metrics/elevation';
 import { distanceUnit, distanceValue, elevation } from './format';
 import { colors, radius, space, themed } from './theme';
+import { t } from '../i18n';
 
 const HEIGHT = 110;
 
@@ -30,7 +31,7 @@ export function ElevationChart({ profile, units, color = colors.primary }: { pro
     <View
       style={s.root}
       accessible
-      accessibilityLabel={`Elevation profile, from ${elevation(minE, units)} to ${elevation(maxE, units)}`}
+      accessibilityLabel={t('Elevation profile, from {min} to {max}', { min: elevation(minE, units), max: elevation(maxE, units) })}
     >
       <View style={s.labels}>
         <Text style={s.label}>{elevation(maxE, units)}</Text>

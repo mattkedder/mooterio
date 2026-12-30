@@ -8,6 +8,7 @@ import { IconButton, ListGroup, ListItem } from '../../ui/components';
 import { showDialog } from '../../ui/Dialog';
 import { rideDate } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
+import { t } from '../../i18n';
 
 /** A pinned spot: name, category, where it is. */
 export default function SpotDetail() {
@@ -25,10 +26,10 @@ export default function SpotDetail() {
   const here = { lat: spot.lat, lon: spot.lon };
 
   const onDelete = () =>
-    showDialog('Delete this spot?', 'Its XP is removed too.', [
-      { text: 'Cancel', style: 'cancel' },
+    showDialog(t('Delete this spot?'), t('Its XP is removed too.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: () => {
           deleteSpot(spot.id);
@@ -50,10 +51,10 @@ export default function SpotDetail() {
       <View style={[s.scrim, { height: insets.top }]} pointerEvents="none" />
       <View style={[s.top, { top: insets.top + space.s }]}>
         <View style={s.round}>
-          <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+          <IconButton icon="arrow-back" label={t('Back')} onPress={() => router.back()} />
         </View>
         <View style={s.round}>
-          <IconButton icon="delete-outline" label="Delete spot" onPress={onDelete} />
+          <IconButton icon="delete-outline" label={t('Delete spot')} onPress={onDelete} />
         </View>
       </View>
 
@@ -65,14 +66,14 @@ export default function SpotDetail() {
             onChangeText={setName}
             onEndEditing={() => save()}
             style={s.name}
-            accessibilityLabel="Spot name"
+            accessibilityLabel={t('Spot name')}
             maxLength={50}
             returnKeyType="done"
           />
-          <Text style={s.meta}>Pinned {rideDate(spot.createdAt)}</Text>
+          <Text style={s.meta}>{t('Pinned {date}', { date: rideDate(spot.createdAt) })}</Text>
         </View>
 
-        <Text style={s.section}>Category</Text>
+        <Text style={s.section}>{t('Category')}</Text>
         <View style={s.chips}>
           {CATEGORIES.map((c) => (
             <Pressable
@@ -85,7 +86,7 @@ export default function SpotDetail() {
               }}
               style={[s.chip, category === c.id && s.chipOn]}
             >
-              <Text style={[s.chipText, category === c.id && s.chipTextOn]}>{c.label}</Text>
+              <Text style={[s.chipText, category === c.id && s.chipTextOn]}>{t(c.label)}</Text>
             </Pressable>
           ))}
         </View>
@@ -93,10 +94,10 @@ export default function SpotDetail() {
         <ListGroup>
           <ListItem
             icon="open-in-new"
-            label="Open in Google Maps"
+            label={t('Open in Google Maps')}
             onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lon}`)}
           />
-          {spot.rideId !== null ? <ListItem icon="directions-bike" label="Ride it was pinned on" onPress={() => router.push(`/summary/${spot.rideId}`)} /> : null}
+          {spot.rideId !== null ? <ListItem icon="directions-bike" label={t('Ride it was pinned on')} onPress={() => router.push(`/summary/${spot.rideId}`)} /> : null}
         </ListGroup>
       </ScrollView>
     </View>

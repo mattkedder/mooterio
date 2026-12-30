@@ -7,6 +7,7 @@ import { Icon } from '../ui/components';
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from './mapStyle';
 import { Map } from './SafeMap';
+import { t } from '../i18n';
 
 type Props = {
   tiles: string[];
@@ -48,9 +49,9 @@ export function ExploreMap({ tiles, square, mode, style, edge, padding, creditBo
 
   if (!bounds && still) {
     return (
-      <View style={[s.root, edge && s.edge, s.empty, style]} accessible accessibilityLabel="No explored squares yet">
+      <View style={[s.root, edge && s.edge, s.empty, style]} accessible accessibilityLabel={t('No explored squares yet')}>
         <Icon name="grid" size={28} color={colors.text2} />
-        <Text style={s.emptyText}>Ride to uncover the map</Text>
+        <Text style={s.emptyText}>{t('Ride to uncover the map')}</Text>
       </View>
     );
   }
@@ -66,7 +67,7 @@ export function ExploreMap({ tiles, square, mode, style, edge, padding, creditBo
         touchPitch={false}
         dragPan={!still}
         touchZoom={!still}
-        accessibilityLabel={`Map of ${tiles.length} explored squares`}
+        accessibilityLabel={t('Map of {n} explored squares', { n: tiles.length })}
       >
         {bounds ? (
           <Camera initialViewState={{ bounds, padding: padding ?? { top: 24, right: 24, bottom: 24, left: 24 } }} />

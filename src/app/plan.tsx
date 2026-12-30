@@ -1,16 +1,19 @@
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { listSavedRides } from '../db/rides';
-import { makePlan, planYear, QUESTIONS, RIDING_WEEKS, wholeDistance, type Answers, type Effort } from '../plan/plan';
-import { bmi, bmiLabel, riderScore } from '../plan/body';
+import { AIM_TIPS, answersFromRides, isCurrent, makePlan, QUESTIONS, wholeDistance, yearToPlan, type Answers, type Effort } from '../plan/plan';
+import { riderScore } from '../plan/body';
 import { BodyFields, fieldOk, parseHeight, parseWeight } from '../plan/BodyFields';
 import { getPlan, savePlan } from '../plan/store';
-import { getHeightCm, getWeightKg, saveHeightCm, saveWeightKg, useUnits } from '../settings/store';
+import { getGoalM, getHeightCm, getWeightKg, saveHeightCm, saveWeightKg, useUnits } from '../settings/store';
 import { Button, Icon, IconButton, type IconName } from '../ui/components';
+import { showDialog } from '../ui/Dialog';
+import { distanceUnit, distanceValue } from '../ui/format';
 import { colors, radius, space, themed } from '../ui/theme';
+import { t, tr } from '../i18n';
 
 /** Welcome, one screen per question, then the result. */
 /** After the questions: height and weight (may be skipped), then the result. */
@@ -33,12 +36,9 @@ const EFFORT_LABEL: Record<Effort, string> = { easier: 'Easier', planned: 'Just 
 export default function PlanScreen() {
   const s = useS();
   const [units] = useUnits();
-  const { from } = useLocalSearchParams<{ from?: string }>();
   const [existing] = useState(() => getPlan());
   const [now] = useState(() => Date.now());
   const [step, setStep] = useState(0);
-  // Someone who already rides with the app may be in a hurry to start: they can come back later.
-  // A new rider sets a goal first.
   const [rides] = useState(() => listSavedRides());
   const hasRides = rides.length > 0;
   const [height, setHeight] = useState(() => String(getHeightCm() ?? ''));
@@ -46,18 +46,19 @@ export default function PlanScreen() {
   const heightCm = parseHeight(height);
   const weightKg = parseWeight(weight);
   const bodyOk = fieldOk(height, heightCm) && fieldOk(weight, weightKg);
-  const bodyIndex = bmi(weightKg, heightCm);
   const rider = useMemo(() => riderScore(rides, now), [rides, now]);
-  const canLeave = from !== undefined || existing !== null || hasRides;
-  const year = planYear(now);
+  const again = existing !== null && isCurrent(existing, now);
+  const year = yearToPlan(existing, now);
   // Around the turn of the year it is a resolution; in June it is simply this year's goal.
   const newYear = [11, 0].includes(new Date(now).getMonth());
 
-  const [answers, setAnswers] = useState<Partial<Answers>>(existing?.answers ?? {});
+  // Recent rides already answer the first two questions; the rider only has to agree.
+  const [fromRides] = useState(() => (existing ? {} : answersFromRides(rides, now)));
+  const [answers, setAnswers] = useState<Partial<Answers>>(existing?.answers ?? fromRides);
   const [effort, setEffort] = useState<Effort>(existing?.effort ?? 'planned');
   const plan = useMemo(
-    () => (step === RESULT ? makePlan(answers as Answers, now, effort) : null),
-    [step, answers, effort, now]
+    () => (step === RESULT ? makePlan(answers as Answers, now, { effort, year, rides }) : null),
+    [step, answers, effort, now, year, rides]
   );
 
   // Each step slides in; the bar on top fills up as the questions go by.
@@ -88,9 +89,9 @@ export default function PlanScreen() {
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), []);
   const back = useCallback(() => {
     if (step > 0) setStep(step - 1);
-    else if (canLeave) leave();
-    return true; // a new rider stays here until the goal is set
-  }, [step, canLeave, leave]);
+    else leave();
+    return true;
+  }, [step, leave]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
@@ -111,8 +112,22 @@ export default function PlanScreen() {
 
   const start = () => {
     if (!plan) return;
-    savePlan(plan);
-    leave();
+    const save = (setWeekly: boolean) => {
+      savePlan(plan, setWeekly);
+      leave();
+    };
+    // A weekly goal the rider picked themselves is not replaced without asking.
+    const own = getGoalM();
+    if (own === null || own === existing?.weekM || own === plan.weekM) return save(true);
+    const week = (m: number) => `${distanceValue(m, units).replace(/\.00$/, '')} ${distanceUnit(units)}`;
+    showDialog(
+      t('Change your weekly goal?'),
+      t('It is {now} now. This plan needs {next} a week.', { now: week(own), next: wholeDistance(plan.weekM, units) }),
+      [
+        { text: t('Keep {distance}', { distance: week(own) }), onPress: () => save(false) },
+        { text: t('Use {distance}', { distance: wholeDistance(plan.weekM, units) }), onPress: () => save(true) },
+      ]
+    );
   };
 
   const slide = { opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] };
@@ -128,11 +143,7 @@ export default function PlanScreen() {
   return (
     <SafeAreaView style={s.root}>
       <View style={s.top}>
-        {step > 0 || canLeave ? (
-          <IconButton icon={step > 0 ? 'arrow-back' : 'close'} label={step > 0 ? 'Back' : 'Close'} onPress={back} />
-        ) : (
-          <View style={s.topGap} />
-        )}
+        <IconButton icon={step > 0 ? 'arrow-back' : 'close'} label={step > 0 ? t('Back') : t('Close')} onPress={back} />
         <View style={s.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: RESULT, now: step }}>
           <Animated.View style={[s.fill, { transform: [{ scaleX: bar }] }]} />
         </View>
@@ -147,17 +158,18 @@ export default function PlanScreen() {
                 <Icon name="trophy" size={44} color={colors.onFill} />
               </View>
               <Text style={s.kicker}>{year}</Text>
-              <Text style={s.title}>{existing ? 'Plan your year again' : newYear ? 'New year, new you' : 'Set your goal'}</Text>
+              <Text style={s.title}>{again ? t('Plan your year again') : newYear ? t('New year, new you') : t('Set your goal')}</Text>
               <Text style={s.text}>
-                {QUESTIONS.length} quick questions about how you ride. Your answers become a goal for {year} that fits you.
+                {t('{n} quick questions about how you ride. Your answers become a goal for {year} that fits you.', { n: QUESTIONS.length, year })}
               </Text>
             </View>
-            <Button label="Let's go" icon="play-arrow" size="large" onPress={() => setStep(1)} />
-            {canLeave && !existing ? <Button label="Later" variant="secondary" onPress={leave} /> : null}
+            <Button label={t("Let's go")} icon="play-arrow" size="large" onPress={() => setStep(1)} />
+            {!again ? <Button label={t('Later')} variant="secondary" onPress={leave} /> : null}
           </>
         ) : question ? (
           <>
-            <Text style={s.question}>{question.title}</Text>
+            <Text style={s.question}>{tr(question.title)}</Text>
+            {fromRides[question.id] !== undefined ? <Text style={s.note}>{t('Filled in from your recent rides.')}</Text> : null}
             <View style={s.options}>
               {question.options(units).map((label, i) => {
                 const picked = answers[question.id] === i;
@@ -172,7 +184,7 @@ export default function PlanScreen() {
                     <View style={[s.optionIcon, picked && s.optionIconPicked]}>
                       <Icon name={OPTION_ICONS[question.id][i]} size={24} color={picked ? colors.onFill : colors.primary} />
                     </View>
-                    <Text style={[s.optionText, picked && s.optionTextPicked]}>{label}</Text>
+                    <Text style={[s.optionText, picked && s.optionTextPicked]}>{tr(label)}</Text>
                     {picked ? <Icon name="check-circle" size={26} color={colors.onFill} /> : null}
                   </Pressable>
                 );
@@ -181,11 +193,11 @@ export default function PlanScreen() {
           </>
         ) : step === BODY ? (
           <>
-            <Text style={s.question}>Your height and weight</Text>
-            <Text style={s.note}>For your body mass index and better calorie numbers. Stays on this phone. You can skip it.</Text>
+            <Text style={s.question}>{t('Your height and weight')}</Text>
+            <Text style={s.note}>{t('For your body mass index and better calorie numbers. Stays on this phone. You can skip it.')}</Text>
             <BodyFields height={height} weight={weight} onHeight={setHeight} onWeight={setWeight} onSubmit={bodyNext} />
             <Button
-              label={height.trim() === '' && weight.trim() === '' ? 'Skip' : 'Next'}
+              label={height.trim() === '' && weight.trim() === '' ? t('Skip') : t('Next')}
               icon="chevron-right"
               size="large"
               onPress={bodyNext}
@@ -198,26 +210,22 @@ export default function PlanScreen() {
               <Animated.View style={[s.badge, s.badgeSmall, { transform: [{ scale: pop }] }]}>
                 <Icon name={OPTION_ICONS.aim[plan.answers.aim]} size={36} color={colors.onFill} />
               </Animated.View>
-              <Text style={s.kicker}>You are a</Text>
+              <Text style={s.kicker}>{t('You are a')}</Text>
               <Animated.Text style={[s.rider, { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}>
-                {plan.title}
+                {tr(plan.title)}
               </Animated.Text>
-              <Text style={s.kicker}>Your {plan.year} goal</Text>
+              <Text style={s.kicker}>{t('Your {year} goal', { year: plan.year })}</Text>
               <Text style={s.goal} accessibilityLabel={wholeDistance(plan.yearM, units)}>
                 {wholeDistance(shownM, units)}
               </Text>
               <View style={s.facts}>
-                <Fact icon="route" value={wholeDistance(plan.weekM, units)} label="a week" />
-                <Fact icon="directions-bike" value={`${plan.ridesPerWeek}×`} label={plan.ridesPerWeek === 1 ? 'ride a week' : 'rides a week'} />
-                <Fact icon="calendar" value={String(RIDING_WEEKS)} label="weeks of 52" />
+                <Fact icon="route" value={wholeDistance(plan.weekM, units)} label={t('a week')} />
+                <Fact icon="directions-bike" value={`${plan.ridesPerWeek}×`} label={plan.ridesPerWeek === 1 ? t('ride a week') : t('rides a week')} />
+                <Fact icon="calendar" value={String(plan.ridingWeeks)} label={t('weeks of {n}', { n: plan.ofWeeks })} />
               </View>
               <View style={s.facts}>
-                <Fact
-                  icon="monitor-weight"
-                  value={bodyIndex !== null ? bodyIndex.toFixed(1) : '–'}
-                  label={bodyIndex !== null ? `BMI · ${bmiLabel(bodyIndex)}` : 'BMI · not set'}
-                />
-                <Fact icon="speed" value={String(rider.score)} label={`Rider score · ${hasRides ? rider.label : 'starts with your first ride'}`} />
+                <Fact icon={OPTION_ICONS.aim[plan.answers.aim]} label={t(AIM_TIPS[plan.answers.aim])} />
+                <Fact icon="speed" value={String(rider.score)} label={t('Rider score · {label}', { label: hasRides ? tr(rider.label) : t('starts with your first ride') })} />
               </View>
               <View style={s.efforts}>
                 {EFFORTS.map((e) => (
@@ -231,12 +239,12 @@ export default function PlanScreen() {
                     }}
                     style={[s.effort, e === effort && s.effortPicked]}
                   >
-                    <Text style={[s.effortText, e === effort && s.effortTextPicked]}>{EFFORT_LABEL[e]}</Text>
+                    <Text style={[s.effortText, e === effort && s.effortTextPicked]}>{tr(EFFORT_LABEL[e])}</Text>
                   </Pressable>
                 ))}
               </View>
             </View>
-            <Button label={`Start my ${plan.year}`} icon="flag" size="large" onPress={start} />
+            <Button label={t('Start my {year}', { year: plan.year })} icon="flag" size="large" onPress={start} />
           </>
         ) : null}
       </Animated.View>
@@ -244,14 +252,16 @@ export default function PlanScreen() {
   );
 }
 
-function Fact({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+function Fact({ icon, value, label }: { icon: IconName; value?: string; label: string }) {
   const s = useS();
   return (
     <View style={s.fact}>
       <Icon name={icon} size={20} color={colors.primary} />
-      <Text style={s.factValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      {value !== undefined ? (
+        <Text style={s.factValue} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+      ) : null}
       <Text style={s.factLabel}>{label}</Text>
     </View>
   );
@@ -261,7 +271,6 @@ const useS = themed(() =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     top: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.s, height: 56 },
-    topGap: { width: 48 },
     track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
     fill: { flex: 1, borderRadius: 4, backgroundColor: colors.fill, transformOrigin: 'left' },
     count: { width: 40, textAlign: 'center', color: colors.text2, fontSize: 14, fontWeight: '700' },

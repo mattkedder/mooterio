@@ -4,6 +4,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../ui/components';
 import { colors, themed } from '../ui/theme';
 import { clearMapMark, markMap, useMapOn } from './mapGuard';
+import { t } from '../i18n';
 
 /** A map that has run this long without trouble has loaded. */
 const SETTLED_MS = 10_000;
@@ -45,9 +46,9 @@ export function Map(props: MapProps) {
 
   if (on) return <NativeMap {...props} />;
   return (
-    <View style={[props.style, s.off]} accessible accessibilityLabel="Map is off. Turn it on in Settings">
+    <View style={[props.style, s.off]} accessible accessibilityLabel={t('Map is off. Turn it on in Settings')}>
       <Icon name="map-pin" size={26} color={colors.text2} />
-      <Text style={s.text}>Map is off · Settings</Text>
+      <Text style={s.text}>{t('Map is off · Settings')}</Text>
     </View>
   );
 }

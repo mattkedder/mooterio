@@ -5,6 +5,7 @@ import { useProgress } from '../explore/store';
 import { ExploreMap } from '../map/ExploreMap';
 import { IconButton } from '../ui/components';
 import { colors, radius, space, themed } from '../ui/theme';
+import { t } from '../i18n';
 
 /** Full-screen map of every explored square. */
 export default function Squares() {
@@ -16,11 +17,11 @@ export default function Squares() {
       <ExploreMap tiles={p.tiles} square={p.square} mode="full" style={s.map} />
       <View style={[s.top, { top: insets.top + space.s }]}>
         <View style={s.btn}>
-          <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+          <IconButton icon="arrow-back" label={t('Back')} onPress={() => router.back()} />
         </View>
         <View style={s.pill}>
           <Text style={s.pillText}>
-            {p.tiles.length.toLocaleString('en-US')} squares{p.square.size ? ` · max ${p.square.size}×${p.square.size}` : ''}
+            {t(p.square.size ? '{n} squares · max {size}×{size}' : '{n} squares', { n: p.tiles.length.toLocaleString('en-US'), size: p.square.size })}
           </Text>
         </View>
       </View>

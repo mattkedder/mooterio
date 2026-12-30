@@ -46,6 +46,7 @@ import {
   Flame,
   Gauge,
   Info,
+  Languages,
   Locate,
   LocateFixed,
   LocateOff,
@@ -72,6 +73,7 @@ import { colors, radius, space, themed } from './theme';
 /** App icon names → Lucide icons. Add new icons here. */
 const ICONS = {
   'arrow-back': ArrowLeft,
+  languages: Languages,
   'battery-std': Battery,
   'battery-full': BatteryFull,
   'battery-alert': BatteryWarning,

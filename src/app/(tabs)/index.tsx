@@ -13,7 +13,7 @@ import { listSavedRides } from '../../db/rides';
 import { SAMPLE_ID, SAMPLE_RIDE } from '../../sample/sampleRide';
 import { consistency, goalProgress } from '../../metrics/progress';
 import { riderScore } from '../../plan/body';
-import { planYear, yearProgress } from '../../plan/plan';
+import { isCurrent, planYear, yearProgress } from '../../plan/plan';
 import { usePlan } from '../../plan/store';
 import { SetGoalCard, YearCard } from '../../plan/YearCard';
 import { levelOf } from '../../explore/engine';
@@ -25,8 +25,9 @@ import { colors, radius, space, themed } from '../../ui/theme';
 import { useActiveRide } from '../../ui/useActiveRide';
 import { useAppActive } from '../../ui/useAppActive';
 import { showDialog } from '../../ui/Dialog';
+import { t, tr, type TextKey } from '../../i18n';
 
-const GPS_PILL: Record<GpsQuality, string> = {
+const GPS_PILL: Record<GpsQuality, TextKey> = {
   searching: 'Searching GPS',
   good: 'GPS ready',
   fair: 'GPS fair',
@@ -57,8 +58,9 @@ export default function Home() {
     const now = Date.now();
     return { rides, now, goal: goalProgress(rides, getGoalM(), now), streak: consistency(rides, now).streak, last: rides[0] ?? null };
   };
-  const plan = usePlan();
   const [week, setWeek] = useState(loadWeek);
+  const savedPlan = usePlan();
+  const plan = savedPlan && isCurrent(savedPlan, week.now) ? savedPlan : null;
   useFocusEffect(useCallback(() => setWeek(loadWeek()), []));
   const rideOpened = useRef(false);
   // Home stays loaded under the ride screen for the whole ride: its map must not keep running there.
@@ -124,19 +126,19 @@ export default function Home() {
     try {
       const perm = await ensurePermissions();
       if (perm === 'services-off') {
-        showDialog('Location is off', 'Turn on Location in your phone settings to record a ride.');
+        showDialog(t('Location is off'), t('Turn on Location in your phone settings to record a ride.'));
         return;
       }
       if (perm !== 'granted') {
         showDialog(
-          'Location permission needed',
-          'Mooterio only uses your location while you record a ride.',
+          t('Location permission needed'),
+          t('Mooterio only uses your location while you record a ride.'),
           perm === 'blocked'
             ? [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Open settings', onPress: () => Linking.openSettings() },
+                { text: t('Cancel'), style: 'cancel' },
+                { text: t('Open settings'), onPress: () => Linking.openSettings() },
               ]
-            : [{ text: 'OK' }]
+            : [{ text: t('OK') }]
         );
         return;
       }
@@ -148,7 +150,7 @@ export default function Home() {
       await startRide();
       openRide();
     } catch (e) {
-      showDialog('Could not start recording', String(e));
+      showDialog(t('Could not start recording'), String(e));
     } finally {
       setBusy(false);
     }
@@ -160,11 +162,11 @@ export default function Home() {
       setHasPermission(true);
       setPermAsked((n) => n + 1);
     } else if (perm === 'services-off') {
-      showDialog('Location is off', 'Turn on Location in your phone settings.');
+      showDialog(t('Location is off'), t('Turn on Location in your phone settings.'));
     } else if (perm === 'blocked') {
-      showDialog('Location permission needed', undefined, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open settings', onPress: () => Linking.openSettings() },
+      showDialog(t('Location permission needed'), undefined, [
+        { text: t('Cancel'), style: 'cancel' },
+        { text: t('Open settings'), onPress: () => Linking.openSettings() },
       ]);
     }
   };
@@ -172,23 +174,23 @@ export default function Home() {
   const onRecover = async () => {
     try {
       if ((await ensurePermissions()) !== 'granted') {
-        showDialog('Location is needed', 'Allow location for Mooterio in your phone settings, then try again.');
+        showDialog(t('Location is needed'), t('Allow location for Mooterio in your phone settings, then try again.'));
         return;
       }
       await resumeRide();
       openRide();
     } catch (e) {
-      showDialog('Could not resume recording', String(e));
+      showDialog(t('Could not resume recording'), String(e));
     }
   };
 
   const onFinishInterrupted = () =>
-    showDialog('Finish and save this ride?', interruption
-      ? `It is saved as it was at ${clock(interruption.lastAt)}.`
-      : 'Everything recorded so far is kept.', [
-      { text: 'Cancel', style: 'cancel' },
+    showDialog(t('Finish and save this ride?'), interruption
+      ? t('It is saved as it was at {time}.', { time: clock(interruption.lastAt) })
+      : t('Everything recorded so far is kept.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Finish',
+        text: t('Finish'),
         onPress: async () => {
           const id = await finishRide();
           refresh();
@@ -203,7 +205,7 @@ export default function Home() {
   const interrupted = ride !== null && (cutOff || serviceRunning === false);
 
   const gpsText = showMap
-    ? `${GPS_PILL[quality]}${shownAccuracy !== null && quality !== 'searching' ? ` · ±${Math.round(shownAccuracy)} m` : ''}`
+    ? `${t(GPS_PILL[quality])}${shownAccuracy !== null && quality !== 'searching' ? ` · ±${Math.round(shownAccuracy)} m` : ''}`
     : null;
 
   return (
@@ -222,7 +224,7 @@ export default function Home() {
           </View>
           <View style={s.mapHint}>
             <Icon name="gps-fixed" size={16} color={colors.primary} />
-            <Text style={s.mapHintText}>Show map</Text>
+            <Text style={s.mapHintText}>{t('Show map')}</Text>
           </View>
         </View>
       )}
@@ -240,7 +242,7 @@ export default function Home() {
           onPress={showMap ? undefined : onShowMap}
           disabled={!!showMap}
           accessibilityRole={showMap ? undefined : 'button'}
-          accessibilityLabel={showMap ? undefined : 'Show map. Allows location access.'}
+          accessibilityLabel={showMap ? undefined : t('Show map. Allows location access.')}
         >
           <View style={[s.header, { top: insets.top + space.s }]} pointerEvents="none">
             <Wordmark size={28} />
@@ -258,22 +260,25 @@ export default function Home() {
             <Card tone="error">
               <View style={s.row}>
                 <Icon name="error-outline" color={colors.error} />
-                <Text style={s.cardTitle}>{interruption ? 'Continue this ride?' : 'Recording stopped'}</Text>
+                <Text style={s.cardTitle}>{interruption ? t('Continue this ride?') : t('Recording stopped')}</Text>
               </View>
               {interruption && ride ? (
                 <Text style={s.cutOffText}>
-                  {`Stopped ${sinceText(interruption.lastAt, now)} · ${distanceValue(interruption.metrics.distanceM, units)} ${distanceUnit(units)}`}
+                  {t('Stopped {when} · {distance}', {
+                    when: sinceText(interruption.lastAt, now),
+                    distance: `${distanceValue(interruption.metrics.distanceM, units)} ${distanceUnit(units)}`,
+                  })}
                 </Text>
               ) : null}
-              <Button label={interruption ? 'Continue' : 'Resume'} icon="play-arrow" onPress={onRecover} />
-              <Button label="Finish & save" icon="flag" variant="secondary" onPress={onFinishInterrupted} />
+              <Button label={interruption ? t('Continue') : t('Resume')} icon="play-arrow" onPress={onRecover} />
+              <Button label={t('Finish & save')} icon="flag" variant="secondary" onPress={onFinishInterrupted} />
             </Card>
           ) : null}
 
           {ride && !interrupted ? (
-            <Button label="Back to ride" icon="directions-bike" size="large" onPress={openRide} />
+            <Button label={t('Back to ride')} icon="directions-bike" size="large" onPress={openRide} />
           ) : !ride ? (
-            <Button label={busy ? 'Starting…' : 'Start ride'} icon="play-arrow" size="large" onPress={onStart} disabled={busy} />
+            <Button label={busy ? t('Starting…') : t('Start ride')} icon="play-arrow" size="large" onPress={onStart} disabled={busy} />
           ) : null}
 
           {!ride && plan ? <YearCard plan={plan} progress={yearProgress(week.rides, plan, week.now)} rider={riderScore(week.rides, week.now)} units={units} /> : null}
@@ -288,7 +293,7 @@ export default function Home() {
                 onPress={() => router.push(`/summary/${week.last?.id ?? SAMPLE_ID}`)}
                 accessibilityRole="button"
               >
-                <Text style={s.quickLabel}>{week.last ? 'Last ride' : 'Sample ride'}</Text>
+                <Text style={s.quickLabel}>{week.last ? t('Last ride') : t('Sample ride')}</Text>
                 <Text style={s.quickValue}>
                   {distanceValue((week.last ?? SAMPLE_RIDE).distanceM, units)} {distanceUnit(units)}
                 </Text>
@@ -298,9 +303,9 @@ export default function Home() {
                 onPress={() => router.navigate('/explore')}
                 accessibilityRole="button"
               >
-                <Text style={s.quickLabel}>Level {level.n}</Text>
-                <Text style={s.quickValue} numberOfLines={1}>
-                  {level.name}
+                <Text style={s.quickLabel}>{t('Level {n}', { n: level.n })}</Text>
+                <Text style={s.quickValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {tr(level.name)}
                 </Text>
               </Pressable>
             </View>
@@ -321,8 +326,8 @@ export default function Home() {
                 <ListItem
                   icon="battery-alert"
                   tone="warning"
-                  label="Battery saving"
-                  value="On"
+                  label={t('Battery saving')}
+                  value={t('On')}
                   valueTone="warning"
                   onPress={() => router.push('/battery')}
                 />

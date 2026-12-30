@@ -6,6 +6,7 @@ import { trackSvg } from '../map/track';
 import { averageSpeedMps } from '../metrics/engine';
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, speedUnit, speedValue } from '../ui/format';
 import { darkPalette, lightPalette } from '../ui/theme';
+import { t } from '../i18n';
 
 export type CardStyle = 'dark' | 'light' | 'clear';
 
@@ -40,10 +41,10 @@ export function ShareCard({ ride, segments, units, look, size, ref }: Props) {
   const avg = averageSpeedMps(ride);
 
   const stats = [
-    { label: 'Distance', value: distanceValue(ride.distanceM, units), unit: distanceUnit(units) },
-    { label: 'Time', value: duration(ride.movingMs), unit: '' },
-    { label: 'Avg speed', value: speedValue(avg, units), unit: speedUnit(units) },
-    { label: 'Climb', value: ride.climbM !== null ? elevationValue(ride.climbM, units) : '—', unit: ride.climbM !== null ? elevationUnit(units) : '' },
+    { label: t('Distance'), value: distanceValue(ride.distanceM, units), unit: distanceUnit(units) },
+    { label: t('Time'), value: duration(ride.movingMs), unit: '' },
+    { label: t('Avg speed'), value: speedValue(avg, units), unit: speedUnit(units) },
+    { label: t('Climb'), value: ride.climbM !== null ? elevationValue(ride.climbM, units) : '—', unit: ride.climbM !== null ? elevationUnit(units) : '' },
   ];
 
   return (

@@ -7,6 +7,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { getRide, getSegmentsWithPoints } from '../db/rides';
 import { rideFit } from '../fit/ride';
 import { buildGpx, gpxFileName } from '../gpx/build';
+import { t } from '../i18n';
 
 const FOLDER_KEY = 'export.folder';
 
@@ -16,7 +17,7 @@ export const getExportFolder = () => Storage.getItemSync(FOLDER_KEY);
 export function folderLabel(uri: string | null): string | null {
   if (!uri) return null;
   const tree = decodeURIComponent(uri.split('/tree/')[1] ?? '');
-  return tree.replace(/^primary:/, '') || 'Chosen folder';
+  return tree.replace(/^primary:/, '') || t('Chosen folder');
 }
 
 /** Asks Android for a folder. Returns its uri, or null if the user backed out. */
@@ -29,9 +30,9 @@ export async function chooseExportFolder(): Promise<string | null> {
 
 export async function saveRideGpx(rideId: number): Promise<string> {
   const ride = getRide(rideId);
-  if (!ride) throw new Error('Ride not found');
+  if (!ride) throw new Error(t('Ride not found'));
   const segments = getSegmentsWithPoints(rideId).map((s) => s.points);
-  if (!segments.some((s) => s.length >= 2)) throw new Error('This ride has no GPS track to export.');
+  if (!segments.some((s) => s.length >= 2)) throw new Error(t('This ride has no GPS track to export.'));
   return saveToFolder(gpxFileName(ride.title, ride.startedAt), buildGpx(ride.title, ride.startedAt, segments));
 }
 

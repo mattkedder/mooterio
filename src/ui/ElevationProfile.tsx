@@ -6,6 +6,7 @@ import { gradeBand, type Climb } from '../metrics/climbs';
 import type { Elevation } from '../metrics/elevation';
 import { elevation } from './format';
 import { colors, radius, space, themed, useTheme } from './theme';
+import { t } from '../i18n';
 
 const H = 170;
 const PAD = { l: 38, r: 10, t: 10, b: 22 };
@@ -146,9 +147,9 @@ export function ElevationProfile({ elev, units, onScrub, selected, onSelect }: P
           ) : (
             <>
               <Text style={s.big}>{elevation(summary.maxM, units)}</Text>
-              <Text style={s.small}>highest</Text>
+              <Text style={s.small}>{t('highest')}</Text>
               <Text style={s.big}>{elevation(summary.minM, units)}</Text>
-              <Text style={s.small}>lowest</Text>
+              <Text style={s.small}>{t('lowest')}</Text>
             </>
           )}
         </View>
@@ -157,7 +158,10 @@ export function ElevationProfile({ elev, units, onScrub, selected, onSelect }: P
           style={{ height: H }}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           accessible
-          accessibilityLabel={`Elevation profile from ${elevation(summary.minM, units)} to ${elevation(summary.maxM, units)}. Drag across to see distance, height and gradient.`}
+          accessibilityLabel={t('Elevation profile from {min} to {max}. Drag across to see distance, height and gradient.', {
+            min: elevation(summary.minM, units),
+            max: elevation(summary.maxM, units),
+          })}
           {...touch}
         >
           {width > 0 ? (
@@ -219,15 +223,15 @@ export function ElevationProfile({ elev, units, onScrub, selected, onSelect }: P
         </View>
 
         <View style={s.statsRow}>
-          <MiniStat label="Steepest" value={pct(breakdown.maxGrade)} />
-          <MiniStat label="Uphill" value={dist(breakdown.upM)} />
-          <MiniStat label="Flat" value={dist(breakdown.flatM)} />
-          <MiniStat label="Downhill" value={dist(breakdown.downM)} />
+          <MiniStat label={t('Steepest')} value={pct(breakdown.maxGrade)} />
+          <MiniStat label={t('Uphill')} value={dist(breakdown.upM)} />
+          <MiniStat label={t('Flat')} value={dist(breakdown.flatM)} />
+          <MiniStat label={t('Downhill')} value={dist(breakdown.downM)} />
         </View>
 
         {bandTotal > 0 ? (
           <>
-            <View style={s.bar} accessible accessibilityLabel="Uphill distance by gradient">
+            <View style={s.bar} accessible accessibilityLabel={t('Uphill distance by gradient')}>
               {breakdown.bands.map((b, k) => (b > 0 ? <View key={k} style={{ flex: b, backgroundColor: gc[k] }} /> : null))}
             </View>
             <View style={s.legend}>
@@ -242,7 +246,7 @@ export function ElevationProfile({ elev, units, onScrub, selected, onSelect }: P
         ) : null}
       </View>
 
-      <Text style={s.section}>Climbs</Text>
+      <Text style={s.section}>{t('Climbs')}</Text>
       {climbs.length ? (
         <View style={s.card0}>
           {climbs.map((c, k) => (
@@ -252,24 +256,36 @@ export function ElevationProfile({ elev, units, onScrub, selected, onSelect }: P
               style={({ pressed }) => [s.climb, k > 0 && s.climbLine, (selected === k || pressed) && s.climbOn]}
               accessibilityRole="button"
               accessibilityState={{ selected: selected === k }}
-              accessibilityLabel={`Climb ${k + 1} at ${dist(c.startM)}: ${dist(c.lengthM)}, plus ${elevation(c.gainM, units)}, average ${c.avgGrade.toFixed(1)} percent, steepest ${c.maxGrade.toFixed(1)} percent`}
+              accessibilityLabel={t('Climb {n} at {at}: {length}, plus {gain}, average {avg} percent, steepest {max} percent', {
+                n: k + 1,
+                at: dist(c.startM),
+                length: dist(c.lengthM),
+                gain: elevation(c.gainM, units),
+                avg: c.avgGrade.toFixed(1),
+                max: c.maxGrade.toFixed(1),
+              })}
             >
               <View style={[s.cat, { backgroundColor: gc[gradeBand(c.avgGrade)] }]}>
                 <Text style={s.catText}>{c.category ? (c.category === 'HC' ? 'HC' : `C${c.category}`) : '—'}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.climbTitle}>
-                  Climb {k + 1} <Text style={s.small}>· at {dist(c.startM)}</Text>
+                  {t('Climb {n}', { n: k + 1 })} <Text style={s.small}>{t('· at {at}', { at: dist(c.startM) })}</Text>
                 </Text>
                 <Text style={s.small}>
-                  {dist(c.lengthM)} · +{elevation(c.gainM, units)} · avg {c.avgGrade.toFixed(1)}% · max {c.maxGrade.toFixed(1)}%
+                  {t('{length} · +{gain} · avg {avg}% · max {max}%', {
+                    length: dist(c.lengthM),
+                    gain: elevation(c.gainM, units),
+                    avg: c.avgGrade.toFixed(1),
+                    max: c.maxGrade.toFixed(1),
+                  })}
                 </Text>
               </View>
             </Pressable>
           ))}
         </View>
       ) : (
-        <Text style={s.empty}>No real climbs on this one: nothing gains 20 m at 3% or more.</Text>
+        <Text style={s.empty}>{t('No real climbs on this one: nothing gains 20 m at 3% or more.')}</Text>
       )}
     </View>
   );

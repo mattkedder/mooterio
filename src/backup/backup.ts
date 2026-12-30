@@ -20,6 +20,8 @@ import {
   type Backup,
   type BackupPoint,
 } from './format';
+import { reloadPlan } from '../plan/store';
+import { t } from '../i18n';
 
 type RideRow = {
   id: number;
@@ -102,7 +104,7 @@ function writeBackupFile(): { file: File; rides: number } {
 /** Opens the share sheet with a fresh backup (Drive, WhatsApp, Bluetooth…). */
 export async function shareBackup(): Promise<number> {
   const { file, rides } = writeBackupFile();
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Save Mooterio backup' });
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: t('Save Mooterio backup') });
   return rides;
 }
 
@@ -196,5 +198,6 @@ export function importBackup(b: Backup) {
   });
   const restored = settingsToRestore(b, (k) => Storage.getItemSync(k));
   for (const [k, v] of restored) Storage.setItemSync(k, v);
+  reloadPlan();
   return { rides: plan.rides.length, routes: plan.routes.length, spots: plan.spots.length, skipped: plan.skipped, settings: restored.length };
 }

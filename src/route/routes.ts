@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { useCallback, useState } from 'react';
 import { db } from '../db/database';
 import { prepareRoute, type LatLon, type PreparedRoute } from './route';
+import { t } from '../i18n';
 
 export type RouteSource = 'gpx' | 'planned' | 'ride';
 
@@ -20,7 +21,7 @@ export function saveRoute(name: string, source: RouteSource, points: LatLon[]): 
   const prepared = prepareRoute(points);
   const r = db.runSync(
     'INSERT INTO route (name, created_at, source, length_m, points) VALUES (?, ?, ?, ?, ?)',
-    name.trim() || 'Route',
+    name.trim() || t('Route'),
     Date.now(),
     source,
     prepared.lengthM,
@@ -46,7 +47,7 @@ export function loadRoute(id: number): PreparedRoute | null {
 }
 
 export function renameRoute(id: number, name: string) {
-  db.runSync('UPDATE route SET name = ? WHERE id = ?', name.trim() || 'Route', id);
+  db.runSync('UPDATE route SET name = ? WHERE id = ?', name.trim() || t('Route'), id);
 }
 
 export function deleteRoute(id: number) {

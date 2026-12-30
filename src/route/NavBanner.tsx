@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../ui/components';
 import { shortDistance } from '../ui/format';
 import { colors, radius, space, themed } from '../ui/theme';
 import { TURN_LABEL, type NavState, type TurnKind } from './route';
+import { t, tr } from '../i18n';
 
 const TURN_ICON: Record<TurnKind, IconName> = {
   'slight-left': 'arrow-up-left',
@@ -24,29 +25,29 @@ export function NavBanner({ nav, off, units }: { nav: NavState | null; off: bool
   const s = useS();
   if (!nav) {
     return (
-      <View style={[s.root, s.waiting]} accessible accessibilityLabel="Waiting for GPS to follow the route">
+      <View style={[s.root, s.waiting]} accessible accessibilityLabel={t('Waiting for GPS to follow the route')}>
         <Icon name="navigation" size={36} color={colors.text2} />
-        <Text style={s.label}>Finding route…</Text>
+        <Text style={s.label}>{t('Finding route…')}</Text>
       </View>
     );
   }
   if (off) {
     return (
-      <View style={[s.root, s.off]} accessible accessibilityLiveRegion="assertive" accessibilityLabel={`Off route by ${shortDistance(nav.offM, units)}`}>
+      <View style={[s.root, s.off]} accessible accessibilityLiveRegion="assertive" accessibilityLabel={t('Off route by {distance}', { distance: shortDistance(nav.offM, units) })}>
         <Icon name="triangle-alert" size={44} color={colors.onPrimary} />
         <View style={s.textCol}>
           <Text style={[s.distance, s.dark]}>{shortDistance(nav.offM, units)}</Text>
-          <Text style={[s.label, s.dark]}>Off route</Text>
+          <Text style={[s.label, s.dark]}>{t('Off route')}</Text>
         </View>
       </View>
     );
   }
   const arrived = nav.next?.kind === 'arrive' && nav.toNextM <= ARRIVED_M;
   const kind = nav.next?.kind ?? 'arrive';
-  const label = arrived ? 'Arrived' : TURN_LABEL[kind];
+  const label = arrived ? t('Arrived') : tr(TURN_LABEL[kind]);
   const dist = shortDistance(nav.toNextM, units);
   return (
-    <View style={s.root} accessible accessibilityLiveRegion="polite" accessibilityLabel={arrived ? 'Arrived' : `${label} in ${dist}`}>
+    <View style={s.root} accessible accessibilityLiveRegion="polite" accessibilityLabel={arrived ? t('Arrived') : t('{turn} in {distance}', { turn: label, distance: dist })}>
       <View style={s.iconBox}>
         <Icon name={arrived ? 'flag' : TURN_ICON[kind]} size={44} color={colors.onPrimary} />
       </View>

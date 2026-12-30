@@ -1,4 +1,5 @@
 import type { Units } from '../domain/types';
+import { dateLocale, t } from '../i18n';
 
 const MPS_TO_KMH = 3.6;
 const MPS_TO_MPH = 2.2369363;
@@ -27,7 +28,7 @@ export function duration(ms: number): string {
 }
 
 export function rideDate(ts: number): string {
-  return new Date(ts).toLocaleString(undefined, {
+  return new Date(ts).toLocaleString(dateLocale(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -70,12 +71,12 @@ export function clock(ts: number): string {
 /** "at 14:05" today, otherwise "21 Dec at 14:05". */
 export function sinceText(ts: number, now: number): string {
   const d = new Date(ts);
-  if (d.toDateString() === new Date(now).toDateString()) return `at ${clock(ts)}`;
-  return `${shortDate(ts)} at ${clock(ts)}`;
+  if (d.toDateString() === new Date(now).toDateString()) return t('at {time}', { time: clock(ts) });
+  return t('{date} at {time}', { date: shortDate(ts), time: clock(ts) });
 }
 
 /** 21 Dec */
 export function shortDate(ts: number): string {
   const d = new Date(ts);
-  return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`;
+  return `${d.getDate()} ${d.toLocaleString(dateLocale(), { month: 'short' })}`;
 }

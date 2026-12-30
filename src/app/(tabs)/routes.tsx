@@ -12,6 +12,9 @@ import { Icon, ListGroup, ListItem, SectionLabel, Title } from '../../ui/compone
 import { distanceUnit, distanceValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
+import { t } from '../../i18n';
+
+const followed = (on: boolean, distance: string) => (on ? t('Following · {distance}', { distance }) : distance);
 
 export default function Routes() {
   const s = useS();
@@ -33,14 +36,14 @@ export default function Routes() {
       const asset = res.assets[0];
       const { name, points } = parseGpx(await new File(asset.uri).text());
       if (points.length < 2) {
-        showDialog('No route in this file', 'Choose a GPX file with a track or route.');
+        showDialog(t('No route in this file'), t('Choose a GPX file with a track or route.'));
         return;
       }
       const fallback = asset.name.replace(/\.gpx$/i, '');
       const id = saveRoute(name || fallback, 'gpx', points);
       router.push(`/route/${id}`);
     } catch (e) {
-      showDialog('Could not import GPX', String(e));
+      showDialog(t('Could not import GPX'), String(e));
     }
   };
 
@@ -54,43 +57,43 @@ export default function Routes() {
   return (
     <SafeAreaView style={s.root} edges={['top']}>
       <ScrollView contentContainerStyle={s.scroll}>
-        <Title>Routes</Title>
+        <Title>{t('Routes')}</Title>
 
         <View style={s.actions}>
           <Pressable
             style={({ pressed }) => [s.action, pressed && s.pressed]}
             onPress={() => router.push('/route/plan')}
             accessibilityRole="button"
-            accessibilityLabel="Plan a route"
+            accessibilityLabel={t('Plan a route')}
           >
             <View style={[s.actionIcon, { backgroundColor: colors.fill }]}>
               <Icon name="map-pin" size={24} color={colors.onFill} />
             </View>
-            <Text style={s.actionText}>Plan a route</Text>
+            <Text style={s.actionText}>{t('Plan a route')}</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [s.action, pressed && s.pressed]}
             onPress={onImport}
             accessibilityRole="button"
-            accessibilityLabel="Import GPX"
+            accessibilityLabel={t('Import GPX')}
           >
             <View style={s.actionIcon}>
               <Icon name="file-up" size={24} color={colors.onSoft} />
             </View>
-            <Text style={s.actionText}>Import GPX</Text>
+            <Text style={s.actionText}>{t('Import GPX')}</Text>
           </Pressable>
         </View>
 
         {routes.length ? (
           <>
-            <SectionLabel>Saved</SectionLabel>
+            <SectionLabel>{t('Saved')}</SectionLabel>
             <ListGroup>
               {routes.map((r) => (
                 <ListItem
                   key={r.id}
                   icon={r.id === activeId ? 'navigation' : 'route'}
                   label={r.name}
-                  value={`${r.id === activeId ? 'Following · ' : ''}${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`}
+                  value={followed(r.id === activeId, `${distanceValue(r.lengthM, units)} ${distanceUnit(units)}`)}
                   valueTone={r.id === activeId ? 'good' : undefined}
                   onPress={() => router.push(`/route/${r.id}`)}
                 />
@@ -100,13 +103,13 @@ export default function Routes() {
         ) : (
           <View style={s.empty}>
             <Icon name="route" size={40} color={colors.text2} />
-            <Text style={s.emptyText}>No routes yet</Text>
+            <Text style={s.emptyText}>{t('No routes yet')}</Text>
           </View>
         )}
 
         {starters.length ? (
           <>
-            <SectionLabel>Try a route</SectionLabel>
+            <SectionLabel>{t('Try a route')}</SectionLabel>
             <ListGroup>
               {starters.map((r) => (
                 <ListItem

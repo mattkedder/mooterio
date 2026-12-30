@@ -1,6 +1,7 @@
 import type { Fix, RideState, SegmentEndReason } from '../domain/types';
 import { initialMetrics, type MetricsState } from '../metrics/engine';
 import { db } from './database';
+import { t, allLanguages } from '../i18n';
 
 export type Ride = {
   id: number;
@@ -55,8 +56,11 @@ const toRide = (r: RideRow): Ride => ({
 export function defaultTitle(startedAt: number): string {
   const d = new Date(startedAt);
   const h = d.getHours();
-  const part = h < 11 ? 'Morning' : h < 15 ? 'Midday' : h < 18 ? 'Afternoon' : 'Evening';
-  return `${part} ride`;
+  return t(h < 11 ? 'Morning ride' : h < 15 ? 'Midday ride' : h < 18 ? 'Afternoon ride' : 'Evening ride');
+}
+/** Whether a ride still has the title it got by itself, in either language. */
+export function isDefaultTitle(title: string, startedAt: number): boolean {
+  return allLanguages(() => defaultTitle(startedAt)).includes(title);
 }
 
 /** The ride being recorded or paused, if any. */
@@ -210,7 +214,7 @@ export function updateMetrics(rideId: number, metrics: MetricsState) {
 }
 
 export function renameRide(id: number, title: string) {
-  db.runSync('UPDATE ride SET title = ? WHERE id = ?', title.trim() || 'Ride', id);
+  db.runSync('UPDATE ride SET title = ? WHERE id = ?', title.trim() || t('Ride'), id);
 }
 
 export function deleteRide(id: number) {

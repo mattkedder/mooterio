@@ -7,19 +7,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RideMap } from '../map/RideMap';
+import { MapSwitch } from '../map/MapSwitch';
+import { setMapOn, useMapOn } from '../map/mapGuard';
 import { useTrack } from '../map/useTrack';
 import { ARRIVED_M, NavBanner } from '../route/NavBanner';
 import { isOffRoute, navigate, type NavState } from '../route/route';
 import { loadRoute, useActiveRouteId } from '../route/routes';
 import { averageSpeedMps } from '../metrics/engine';
 import { ensurePermissions, finishRide, pauseRide, resumeRide } from '../recording/rideService';
-import { useRideMap, useRideScreenOn, useUnits } from '../settings/store';
+import { useRideMap, useRideMapHint, useRideScreenOn, useUnits } from '../settings/store';
 import { Button, Icon, Metric, SquareButton, Stat, StatusPill, type Tone } from '../ui/components';
 import { distanceUnit, distanceValue, duration, gpsQuality, speedUnit, speedValue, type GpsQuality } from '../ui/format';
 import { colors, space, themed } from '../ui/theme';
 import { useActiveRide } from '../ui/useActiveRide';
 import { showDialog } from '../ui/Dialog';
 import { addSpot } from '../explore/store';
+import { t } from '../i18n';
 
 const GPS_TONE: Record<GpsQuality, Tone> = { searching: 'muted', good: 'good', fair: 'warning', weak: 'error' };
 
@@ -51,7 +54,11 @@ export default function RideScreen() {
   const { ride, serviceRunning, stalled, refresh } = useActiveRide(1000);
   const [finishing, setFinishing] = useState(false);
   // Numbers only (no live map) is the battery-friendly way to ride: nothing to draw or download.
-  const [showMap, setShowMap] = useRideMap();
+  // The app-wide map setting (off after a map crash) counts too, so the switch always shows what is on screen.
+  const [rideMap, setRideMap] = useRideMap();
+  const mapOn = useMapOn();
+  const showMap = rideMap && mapOn;
+  const [mapHint, setMapHint] = useRideMapHint();
   const segments = useTrack(showMap ? ride?.id : null, 5000);
 
   // Route following: recomputed on every new GPS fix.
@@ -101,7 +108,7 @@ export default function RideScreen() {
     if (!ride && !finishing && navigation.isFocused()) router.replace('/');
   }, [ride, finishing, navigation]);
 
-  const [pinned, setPinned] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<{ icon: 'map-pin' | 'battery-std'; text: string } | null>(null);
   if (!ride) return <View style={s.root} />;
 
   const m = ride.metrics;
@@ -115,21 +122,26 @@ export default function RideScreen() {
 
   const onPin = () => {
     if (!ride || !fix) {
-      showDialog('No GPS position yet', 'Wait until GPS has a fix, then pin the spot again.');
+      showDialog(t('No GPS position yet'), t('Wait until GPS has a fix, then pin the spot again.'));
       return;
     }
     const id = addSpot(fix.lat, fix.lon, ride.id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setPinned(`Spot ${id} pinned`);
+    setPinned({ icon: 'map-pin', text: t('Spot {id} pinned', { id }) });
     setTimeout(() => setPinned(null), 2500);
   };
-  const onHideMap = () => {
+  const onMapSwitch = (on: boolean) => {
+    setMapHint(false);
+    setRideMap(on);
+    if (on) {
+      if (!mapOn) setMapOn(true);
+      return;
+    }
     setMapFull(false);
-    setShowMap(false);
-    setPinned('Map off · saving battery');
+    setPinned({ icon: 'battery-std', text: t('Map off · saving battery') });
     setTimeout(() => setPinned(null), 2500);
   };
-  const pinButton = locked ? null : <SquareButton key="pin" icon="map-pin" label="Pin this spot" color={colors.primary} onPress={onPin} />;
+  const pinButton = locked ? null : <SquareButton key="pin" icon="map-pin" label={t('Pin this spot')} color={colors.primary} onPress={onPin} />;
 
   const onPause = () => {
     pauseRide();
@@ -138,20 +150,20 @@ export default function RideScreen() {
   const onResume = async () => {
     try {
       if ((await ensurePermissions()) !== 'granted') {
-        showDialog('Location is needed', 'Allow location for Mooterio in your phone settings, then tap Resume.');
+        showDialog(t('Location is needed'), t('Allow location for Mooterio in your phone settings, then tap Resume.'));
         return;
       }
       await resumeRide();
     } catch (e) {
-      showDialog('Could not resume recording', String(e));
+      showDialog(t('Could not resume recording'), String(e));
     }
     refresh();
   };
   const onFinish = () =>
-    showDialog('Finish ride?', undefined, [
-      { text: 'Keep riding', style: 'cancel' },
+    showDialog(t('Finish ride?'), undefined, [
+      { text: t('Keep riding'), style: 'cancel' },
       {
-        text: 'Finish',
+        text: t('Finish'),
         style: 'destructive',
         onPress: async () => {
           setFinishing(true);
@@ -185,8 +197,8 @@ export default function RideScreen() {
 
   const statusIcons = (
     <View style={s.statusRight}>
-      <StatusPill tone={GPS_TONE[quality]} text="GPS" accessibilityLabel={`GPS ${quality}`} />
-      <View style={s.battery} accessible accessibilityLabel={`Battery ${batteryPct ?? 'unknown'} percent`}>
+      <StatusPill tone={GPS_TONE[quality]} text="GPS" accessibilityLabel={t('GPS {quality}', { quality: t(quality) })} />
+      <View style={s.battery} accessible accessibilityLabel={batteryPct === null ? t('Battery unknown') : t('Battery {pct} percent', { pct: batteryPct })}>
         <Icon name="battery-std" size={18} color={colors.primary} />
         <Text style={s.statusText}>{batteryPct !== null ? `${batteryPct}%` : '—'}</Text>
       </View>
@@ -196,17 +208,17 @@ export default function RideScreen() {
     paused || interrupted ? (
       <View style={[s.banner, interrupted && { backgroundColor: colors.error }]}>
         <Icon name={interrupted ? 'error-outline' : 'pause'} size={20} color={colors.onPrimary} />
-        <Text style={s.bannerText}>{interrupted ? 'Recording stopped' : 'Paused'}</Text>
+        <Text style={s.bannerText}>{interrupted ? t('Recording stopped') : t('Paused')}</Text>
       </View>
     ) : stalled ? (
       <View style={[s.banner, { backgroundColor: colors.error }]} accessibilityLiveRegion="polite">
         <Icon name="error-outline" size={20} color={colors.onPrimary} />
-        <Text style={s.bannerText}>No GPS signal</Text>
+        <Text style={s.bannerText}>{t('No GPS signal')}</Text>
       </View>
     ) : null;
   const navView = route ? <NavBanner nav={nav.state} off={nav.off} units={units} /> : null;
   const speedView = (
-    <View style={[s.speedBox, landscape && s.speedBoxLand]} accessible accessibilityLabel={`Speed ${speedValue(m.currentSpeedMps, units)} ${speedUnit(units)}`}>
+    <View style={[s.speedBox, landscape && s.speedBoxLand]} accessible accessibilityLabel={t('Speed {speed}', { speed: `${speedValue(m.currentSpeedMps, units)} ${speedUnit(units)}` })}>
       <Text style={[s.speed, route && s.speedSmall, landscape && showMap && s.speedLand]} numberOfLines={1} adjustsFontSizeToFit>
         {paused ? '0.0' : speedValue(m.currentSpeedMps, units)}
       </Text>
@@ -214,10 +226,10 @@ export default function RideScreen() {
     </View>
   );
   const landStats = (wide: boolean) => {
-    const distance = <Stat label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />;
-    const time = <Stat label="Ride time" value={duration(ride.movingMs)} />;
-    const avg = <Stat label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />;
-    const max = <Stat label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />;
+    const distance = <Stat label={t('Distance')} value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />;
+    const time = <Stat label={t('Ride time')} value={duration(ride.movingMs)} />;
+    const avg = <Stat label={t('Avg speed')} value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />;
+    const max = <Stat label={t('Max speed')} value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />;
     // Without the map there is room for all four side by side.
     return wide ? (
       <View style={s.landStatRow}>
@@ -241,10 +253,10 @@ export default function RideScreen() {
   };
   const metricsView = (
     <View style={s.grid}>
-      <Metric label="Distance" value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
-      <Metric label="Ride time" value={duration(ride.movingMs)} />
-      <Metric label="Avg speed" value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
-      <Metric label="Max speed" value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+      <Metric label={t('Distance')} value={distanceValue(ride.distanceM, units)} unit={distanceUnit(units)} />
+      <Metric label={t('Ride time')} value={duration(ride.movingMs)} />
+      <Metric label={t('Avg speed')} value={speedValue(averageSpeedMps(ride), units)} unit={speedUnit(units)} />
+      <Metric label={t('Max speed')} value={speedValue(ride.maxSpeedMps || null, units)} unit={speedUnit(units)} />
     </View>
   );
   const mapView = (
@@ -252,7 +264,7 @@ export default function RideScreen() {
       <RideMap segments={segments} route={route?.points} mode="live" style={edgeless ? s.mapEdge : s.mapFill} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={mapFull ? 'Make map small' : 'Show map full screen'}
+        accessibilityLabel={mapFull ? t('Make map small') : t('Show map full screen')}
         onPress={() => setMapFull((v) => !v)}
         hitSlop={8}
         style={({ pressed }) => [
@@ -263,34 +275,21 @@ export default function RideScreen() {
       >
         <Icon name={mapFull ? 'minimize' : 'maximize'} size={24} color={colors.text} />
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Hide map to save battery"
-        onPress={onHideMap}
-        hitSlop={8}
-        style={({ pressed }) => [
-          s.mapToggle,
-          { top: (edgeless ? insets.top + space.s : space.s) + MAP_BUTTON_STEP },
-          edgeless && { right: insets.right + space.s },
-          pressed && { opacity: 0.6 },
+      <View
+        style={[
+          s.mapSwitch,
+          // Clear of the sheet (small map) or the ride buttons (full-screen map).
+          mapFull
+            ? { left: insets.left + space.m, bottom: insets.bottom + space.l + (landscape ? 0 : 64 + space.m) }
+            : !landscape && { left: space.l, bottom: SHEET_OVERLAP + space.m },
         ]}
+        pointerEvents="box-none"
       >
-        <Icon name="close" size={24} color={colors.text} />
-      </Pressable>
+        <MapSwitch on onChange={onMapSwitch} hint={mapHint && !locked} onHintClose={() => setMapHint(false)} />
+      </View>
     </View>
   );
-  const showMapButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Show map"
-      onPress={() => setShowMap(true)}
-      hitSlop={8}
-      style={({ pressed }) => [s.mapShow, pressed && { opacity: 0.6 }]}
-    >
-      <Icon name="map-pin" size={18} color={colors.text} />
-      <Text style={s.statusText}>Map</Text>
-    </Pressable>
-  );
+  const mapSwitchOff = <MapSwitch on={false} onChange={onMapSwitch} />;
   // While locked, swallow every touch on the views before it. The buttons are rendered
   // after this, so they stay on top and the lock button keeps receiving touches.
   const lockOverlay = locked ? <Pressable style={s.lockOverlay} onPress={showUnlockHint} accessible={false} /> : null;
@@ -298,29 +297,29 @@ export default function RideScreen() {
     <SquareButton
       key="locked"
       icon="lock"
-      label="Screen locked. Press and hold to unlock"
+      label={t('Screen locked. Press and hold to unlock')}
       color={colors.primary}
       onPressIn={startHold}
       onPressOut={endHold}
     />
   ) : !paused && !interrupted ? (
     // Separate key: the finger that just unlocked must not "tap" this new button on release.
-    <SquareButton key="unlocked" icon="lock-open" label="Lock screen" onPress={() => setLocked(true)} />
+    <SquareButton key="unlocked" icon="lock-open" label={t('Lock screen')} onPress={() => setLocked(true)} />
   ) : null;
   // Landscape: icon-only buttons stacked in a side column.
   const actionButtons = (
     <>
       {locked ? null : paused || interrupted ? (
         <>
-          <SquareButton icon="play-arrow" label="Resume" color={colors.primary} onPress={onResume} />
-          <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
+          <SquareButton icon="play-arrow" label={t('Resume')} color={colors.primary} onPress={onResume} />
+          <SquareButton icon="flag" label={t('Finish ride')} color={colors.error} onPress={onFinish} />
         </>
       ) : (
-        <SquareButton icon="pause" label="Pause" color={colors.primary} onPress={onPause} />
+        <SquareButton icon="pause" label={t('Pause')} color={colors.primary} onPress={onPause} />
       )}
       {pinButton}
       {lockButton}
-      {locked && unlockHint ? <Text style={s.landHint}>Hold</Text> : null}
+      {locked && unlockHint ? <Text style={s.landHint}>{t('Hold')}</Text> : null}
     </>
   );
 
@@ -328,15 +327,15 @@ export default function RideScreen() {
     <View style={[s.actions, s.actionsFloat, { bottom: insets.bottom + space.m }]}>
       {locked ? (
         <View style={s.lockedHint}>
-          <Text style={s.lockedText}>{unlockHint ? 'Hold the lock to unlock' : 'Screen locked'}</Text>
+          <Text style={s.lockedText}>{unlockHint ? t('Hold the lock to unlock') : t('Screen locked')}</Text>
         </View>
       ) : paused || interrupted ? (
         <>
-          <Button label="Resume" icon="play-arrow" size="large" onPress={onResume} style={{ flex: 1 }} />
-          <SquareButton icon="flag" label="Finish ride" color={colors.error} onPress={onFinish} />
+          <Button label={t('Resume')} icon="play-arrow" size="large" onPress={onResume} style={{ flex: 1 }} />
+          <SquareButton icon="flag" label={t('Finish ride')} color={colors.error} onPress={onFinish} />
         </>
       ) : (
-        <Button label="Pause" icon="pause" size="large" onPress={onPause} style={{ flex: 1 }} />
+        <Button label={t('Pause')} icon="pause" size="large" onPress={onPause} style={{ flex: 1 }} />
       )}
       {pinButton}
       {lockButton}
@@ -367,7 +366,7 @@ export default function RideScreen() {
               <Text style={s.fullSub}>
                 {distanceValue(ride.distanceM, units)} {distanceUnit(units)} · {duration(ride.movingMs)}
               </Text>
-              {paused || interrupted ? <Text style={[s.fullSub, { color: colors.warning }]}>{interrupted ? 'Stopped' : 'Paused'}</Text> : null}
+              {paused || interrupted ? <Text style={[s.fullSub, { color: colors.warning }]}>{interrupted ? t('Stopped') : t('Paused')}</Text> : null}
             </View>
           </View>
           {lockOverlay}
@@ -387,7 +386,7 @@ export default function RideScreen() {
           <View style={[s.landInfo, s.landInfoWide]}>
             <View style={s.plainTop}>
               {statusIcons}
-              {showMapButton}
+              {mapSwitchOff}
             </View>
             {bannerView}
             {navView}
@@ -403,13 +402,13 @@ export default function RideScreen() {
           <View style={[s.plain, { paddingTop: insets.top + space.s, paddingBottom: insets.bottom + 64 + space.l * 2 }]}>
             <View style={s.plainTop}>
               <View style={s.statusBox}>{statusIcons}</View>
-              {showMapButton}
+              {mapSwitchOff}
             </View>
             {bannerView}
             {navView}
             <View style={s.plainBody}>
               {speedView}
-              <Text style={s.speedLabel}>Current speed</Text>
+              <Text style={s.speedLabel}>{t('Current speed')}</Text>
               {metricsView}
             </View>
           </View>
@@ -446,7 +445,7 @@ export default function RideScreen() {
           </View>
           <View style={[s.sheet, { top: mapH - SHEET_OVERLAP, paddingBottom: insets.bottom + 64 + space.l * 2 }]}>
             {speedView}
-            <Text style={s.speedLabel}>Current speed</Text>
+            <Text style={s.speedLabel}>{t('Current speed')}</Text>
             {metricsView}
           </View>
           {lockOverlay}
@@ -455,8 +454,8 @@ export default function RideScreen() {
       )}
       {pinned ? (
         <View style={[s.toast, (mapFull || !showMap) && { top: insets.top + 56 }]} pointerEvents="none" accessibilityLiveRegion="polite">
-          <Icon name="map-pin" size={20} color={colors.onPrimary} />
-          <Text style={s.toastText}>{pinned}</Text>
+          <Icon name={pinned.icon} size={20} color={colors.onFill} />
+          <Text style={s.toastText}>{pinned.text}</Text>
         </View>
       ) : null}
     </SafeAreaView>
@@ -465,8 +464,6 @@ export default function RideScreen() {
 
 /** How far the sheet overlaps the bottom of the map. */
 const SHEET_OVERLAP = 24;
-/** From one map corner button down to the next. */
-const MAP_BUTTON_STEP = 50;
 
 const useS = themed(() =>
   StyleSheet.create({
@@ -546,17 +543,7 @@ const useS = themed(() =>
   plain: { flex: 1, paddingHorizontal: space.l, gap: space.s },
   plainTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   plainBody: { flex: 1, justifyContent: 'center' },
-  mapShow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    paddingHorizontal: space.m,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  mapSwitch: { position: 'absolute', left: space.s, bottom: space.s },
   landInfoWide: { width: undefined, flex: 1 },
   fullWrap: { flex: 1 },
   mapFull: { ...StyleSheet.absoluteFill },

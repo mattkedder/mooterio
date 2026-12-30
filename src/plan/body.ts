@@ -4,6 +4,7 @@
  * Riding: a 0–100 rider score from the rides of the last four weeks, the same idea for cycling.
  */
 import { counts } from '../metrics/progress';
+import { t } from '../i18n';
 
 export const HEIGHT_MIN = 100;
 export const HEIGHT_MAX = 250;
@@ -17,10 +18,10 @@ export function bmi(weightKg: number | null, heightCm: number | null): number | 
 
 /** WHO adult ranges. A rough guide: it cannot tell muscle from fat. */
 export function bmiLabel(v: number): string {
-  if (v < 18.5) return 'Below range';
-  if (v < 25) return 'Healthy range';
-  if (v < 30) return 'Above range';
-  return 'Well above range';
+  if (v < 18.5) return t('Below range');
+  if (v < 25) return t('Healthy range');
+  if (v < 30) return t('Above range');
+  return t('Well above range');
 }
 
 const DAY = 86_400_000;
@@ -45,9 +46,9 @@ export function riderScore(rides: { startedAt: number; distanceM: number }[], no
 }
 
 export function riderLabel(score: number): string {
-  if (score < 10) return 'Getting started';
-  if (score < 35) return 'Casual rider';
-  if (score < 60) return 'Active rider';
-  if (score < 80) return 'Strong rider';
-  return 'Very strong rider';
+  if (score < 10) return t('Getting started');
+  if (score < 35) return t('Casual rider');
+  if (score < 60) return t('Active rider');
+  if (score < 80) return t('Strong rider');
+  return t('Very strong rider');
 }

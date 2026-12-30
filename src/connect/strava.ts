@@ -10,6 +10,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { getRide, getSegmentsWithPoints } from '../db/rides';
 import { buildGpx, gpxFileName } from '../gpx/build';
+import { t } from '../i18n';
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_STRAVA_CLIENT_ID ?? '';
 const CLIENT_SECRET = process.env.EXPO_PUBLIC_STRAVA_CLIENT_SECRET ?? '';
@@ -34,7 +35,7 @@ async function tokenRequest(params: Record<string, string>) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
   });
-  if (!res.ok) throw new Error(`Strava sign-in failed (${res.status})`);
+  if (!res.ok) throw new Error(t('Strava sign-in failed ({status})', { status: res.status }));
   return (await res.json()) as {
     access_token: string;
     refresh_token: string;
@@ -45,7 +46,7 @@ async function tokenRequest(params: Record<string, string>) {
 
 /** Opens Strava's sign-in page; resolves to the athlete name, or null if the user backed out. */
 export async function connectStrava(): Promise<string | null> {
-  if (!stravaConfigured()) throw new Error('Strava is not set up in this build (missing Client ID / Secret).');
+  if (!stravaConfigured()) throw new Error(t('Strava is not set up in this build (missing Client ID / Secret).'));
   const url =
     'https://www.strava.com/oauth/mobile/authorize?' +
     new URLSearchParams({
@@ -62,11 +63,11 @@ export async function connectStrava(): Promise<string | null> {
   const code = q.get('code');
   if (!code) return null;
   if (!(q.get('scope') ?? '').includes('activity:write')) {
-    throw new Error('Mooterio needs permission to upload activities. Connect again and keep that box ticked.');
+    throw new Error(t('Mooterio needs permission to upload activities. Connect again and keep that box ticked.'));
   }
-  const t = await tokenRequest({ code, grant_type: 'authorization_code' });
-  const athlete = [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' ') || 'Strava athlete';
-  const tokens: Tokens = { access: t.access_token, refresh: t.refresh_token, expiresAt: t.expires_at, athlete };
+  const granted = await tokenRequest({ code, grant_type: 'authorization_code' });
+  const athlete = [granted.athlete?.firstname, granted.athlete?.lastname].filter(Boolean).join(' ') || t('Strava athlete');
+  const tokens: Tokens = { access: granted.access_token, refresh: granted.refresh_token, expiresAt: granted.expires_at, athlete };
   await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(tokens));
   return athlete;
 }
@@ -120,11 +121,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Uploads a ride as a Strava activity and waits until Strava has processed it. Returns the activity id. */
 export async function uploadRideToStrava(rideId: number): Promise<string> {
   const token = await accessToken();
-  if (!token) throw new Error('Connect Strava in Settings first.');
+  if (!token) throw new Error(t('Connect Strava in Settings first.'));
   const ride = getRide(rideId);
-  if (!ride) throw new Error('Ride not found');
+  if (!ride) throw new Error(t('Ride not found'));
   const segments = getSegmentsWithPoints(rideId).map((s) => s.points);
-  if (!segments.some((s) => s.length >= 2)) throw new Error('This ride has no GPS track to upload.');
+  if (!segments.some((s) => s.length >= 2)) throw new Error(t('This ride has no GPS track to upload.'));
 
   const file = new File(Paths.cache, gpxFileName(ride.title, ride.startedAt));
   if (file.exists) file.delete();
@@ -137,8 +138,8 @@ export async function uploadRideToStrava(rideId: number): Promise<string> {
   form.append('name', ride.title);
   form.append('external_id', `mooterio-${ride.startedAt}`);
   const res = await fetch(`${API}/uploads`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
-  if (res.status === 401) throw new Error('Strava access expired. Connect Strava again in Settings.');
-  if (!res.ok) throw new Error(`Strava upload failed (${res.status})`);
+  if (res.status === 401) throw new Error(t('Strava access expired. Connect Strava again in Settings.'));
+  if (!res.ok) throw new Error(t('Strava upload failed ({status})', { status: res.status }));
   let up = (await res.json()) as { id_str?: string; id: number; error: string | null; activity_id: number | null };
   const uploadId = up.id_str ?? String(up.id);
 
@@ -157,7 +158,7 @@ export async function uploadRideToStrava(rideId: number): Promise<string> {
     }
     throw new Error(up.error.replace(/<[^>]+>/g, ''));
   }
-  if (!up.activity_id) throw new Error('Strava is still processing the ride. Check Strava in a minute.');
+  if (!up.activity_id) throw new Error(t('Strava is still processing the ride. Check Strava in a minute.'));
   const id = String(up.activity_id);
   Storage.setItemSync(uploadKey(rideId), id);
   return id;

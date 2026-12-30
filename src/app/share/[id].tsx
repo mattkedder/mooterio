@@ -15,8 +15,9 @@ import { imageFileName, safeUri } from '../../share/imageName';
 import { Button, IconButton } from '../../ui/components';
 import { showDialog } from '../../ui/Dialog';
 import { colors, radius, space, themed } from '../../ui/theme';
+import { t, type TextKey } from '../../i18n';
 
-const LOOKS: { id: CardStyle; label: string }[] = [
+const LOOKS: { id: CardStyle; label: TextKey }[] = [
   { id: 'dark', label: 'Dark' },
   { id: 'light', label: 'Light' },
   { id: 'clear', label: 'Clear' },
@@ -54,19 +55,19 @@ export default function ShareRide() {
     try {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) {
-        showDialog('No access to photos', 'Allow Mooterio to add photos in Android settings to save images.');
+        showDialog(t('No access to photos'), t('Allow Mooterio to add photos in Android settings to save images.'));
         return;
       }
       await MediaLibrary.Asset.create(await capture());
       setSaved(look);
       showDialog(
-        'Saved to gallery',
+        t('Saved to gallery'),
         look === 'clear'
-          ? 'Transparent PNG saved. In an Instagram story, add it with the photo sticker to place it over your picture.'
-          : 'The image is in your photos.'
+          ? t('Transparent PNG saved. In an Instagram story, add it with the photo sticker to place it over your picture.')
+          : t('The image is in your photos.')
       );
     } catch (e) {
-      showDialog('Could not save image', String(e));
+      showDialog(t('Could not save image'), String(e));
     } finally {
       setBusy(false);
     }
@@ -77,9 +78,9 @@ export default function ShareRide() {
     setBusy(true);
     try {
       const uri = await capture();
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share ride' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('Share ride') });
     } catch (e) {
-      showDialog('Could not share image', String(e));
+      showDialog(t('Could not share image'), String(e));
     } finally {
       setBusy(false);
     }
@@ -88,8 +89,8 @@ export default function ShareRide() {
   return (
     <SafeAreaView style={s.root}>
       <View style={s.top}>
-        <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
-        <Text style={s.heading}>Share ride</Text>
+        <IconButton icon="arrow-back" label={t('Back')} onPress={() => router.back()} />
+        <Text style={s.heading}>{t('Share ride')}</Text>
       </View>
       <ScrollView contentContainerStyle={s.scroll}>
         {/* Checkerboard-ish backdrop so the transparent "Clear" card is visible in the preview. */}
@@ -112,16 +113,16 @@ export default function ShareRide() {
               onPress={() => setLook(l.id)}
               style={[s.chip, look === l.id && s.chipOn]}
             >
-              <Text style={[s.chipText, look === l.id && s.chipTextOn]}>{l.label}</Text>
+              <Text style={[s.chipText, look === l.id && s.chipTextOn]}>{t(l.label)}</Text>
             </Pressable>
           ))}
         </View>
-        {look === 'clear' ? <Text style={s.hint}>Transparent background, to place over a photo or story.</Text> : null}
+        {look === 'clear' ? <Text style={s.hint}>{t('Transparent background, to place over a photo or story.')}</Text> : null}
       </ScrollView>
       <View style={s.footer}>
         <View style={s.buttons}>
           <Button
-            label={saved === look ? 'Saved' : 'Save'}
+            label={saved === look ? t('Saved') : t('Save')}
             icon={saved === look ? 'check' : 'image-down'}
             variant="secondary"
             size="large"
@@ -129,7 +130,7 @@ export default function ShareRide() {
             onPress={onSave}
             style={s.save}
           />
-          <Button label={busy ? 'Preparing…' : 'Share'} icon="share" size="large" disabled={busy} onPress={onShare} style={s.share} />
+          <Button label={busy ? t('Preparing…') : t('Share')} icon="share" size="large" disabled={busy} onPress={onShare} style={s.share} />
         </View>
       </View>
     </SafeAreaView>

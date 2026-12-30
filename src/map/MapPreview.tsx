@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, themed } from '../ui/theme';
 import { useMapStyle } from './mapStyle';
 import { Map } from './SafeMap';
+import { t } from '../i18n';
 
 /** Small map following the rider's position. Needs location permission. */
 export function MapPreview({
@@ -30,7 +31,7 @@ export function MapPreview({
         touchPitch={false}
         // A small preview: no need to draw it at full speed (see RideMap).
         preferredFramesPerSecond={15}
-        accessibilityLabel="Map of your current location"
+        accessibilityLabel={t('Map of your current location')}
       >
         {fixedCenter ? (
           <>

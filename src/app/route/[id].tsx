@@ -14,6 +14,7 @@ import { useElevationMap } from '../../ui/useElevationMap';
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
+import { t } from '../../i18n';
 
 /** How far the sheet overlaps the bottom of the map. */
 const OVERLAP = 24;
@@ -54,8 +55,8 @@ export default function RouteDetail() {
     return (
       <SafeAreaView style={s.root}>
         <View style={s.scroll}>
-          <Body>This route no longer exists.</Body>
-          <Button label="Back" onPress={() => router.back()} />
+          <Body>{t('This route no longer exists.')}</Body>
+          <Button label={t('Back')} onPress={() => router.back()} />
         </View>
       </SafeAreaView>
     );
@@ -75,7 +76,7 @@ export default function RouteDetail() {
   const onMenu = () =>
     showDialog(route.name, undefined, [
       {
-        text: 'Delete route',
+        text: t('Delete route'),
         style: 'destructive',
         onPress: () => {
           deleteOfflineMap(route.id).catch(() => {});
@@ -83,7 +84,7 @@ export default function RouteDetail() {
           router.back();
         },
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('Cancel'), style: 'cancel' },
     ]);
 
   return (
@@ -116,14 +117,14 @@ export default function RouteDetail() {
         <View style={[s.mapArea, { height: mapH - OVERLAP }]} pointerEvents="box-none">
           <View style={[s.top, { top: insets.top + space.s }]}>
             <View style={s.round}>
-              <IconButton icon="arrow-back" label="Back" onPress={() => router.back()} />
+              <IconButton icon="arrow-back" label={t('Back')} onPress={() => router.back()} />
             </View>
             <View style={s.right}>
               <View style={s.round}>
-                <IconButton icon="maximize" label="Full map" onPress={() => setFull(true)} />
+                <IconButton icon="maximize" label={t('Full map')} onPress={() => setFull(true)} />
               </View>
               <View style={s.round}>
-                <IconButton icon="more-vert" label="More options" onPress={onMenu} />
+                <IconButton icon="more-vert" label={t('More options')} onPress={onMenu} />
               </View>
             </View>
           </View>
@@ -136,23 +137,23 @@ export default function RouteDetail() {
             onChangeText={setName}
             onEndEditing={() => renameRoute(route.id, name)}
             style={s.name}
-            accessibilityLabel="Route name"
+            accessibilityLabel={t('Route name')}
             returnKeyType="done"
             maxLength={60}
           />
           <View style={s.stats}>
-            <Stat label="Distance" value={distanceValue(route.lengthM, units)} unit={distanceUnit(units)} />
-            <Stat label="Climb" value={elev ? ev(elev.summary.gainM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
-            <Stat label="Turns" value={String(turns)} />
+            <Stat label={t('Distance')} value={distanceValue(route.lengthM, units)} unit={distanceUnit(units)} />
+            <Stat label={t('Climb')} value={elev ? ev(elev.summary.gainM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
+            <Stat label={t('Turns')} value={String(turns)} />
           </View>
           <View style={s.stats}>
             <Stat
-              label="About"
+              label={t('About')}
               value={estMs >= 3_600_000 ? duration(estMs).replace(/:\d\d$/, '') : String(Math.max(1, Math.round(estMs / 60_000)))}
-              unit={estMs >= 3_600_000 ? 'h' : 'min'}
+              unit={estMs >= 3_600_000 ? t('h') : t('min')}
             />
-            <Stat label="Descent" value={elev ? ev(elev.summary.lossM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
-            <Stat label="Highest" value={elev ? ev(elev.summary.maxM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
+            <Stat label={t('Descent')} value={elev ? ev(elev.summary.lossM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
+            <Stat label={t('Highest')} value={elev ? ev(elev.summary.maxM) : '—'} unit={elev ? elevationUnit(units) : undefined} />
           </View>
           <OfflineMapRow routeId={route.id} points={prepared.points} />
           {elev ? <ElevationProfile elev={elev} units={units} {...em.profile} /> : null}
@@ -164,7 +165,7 @@ export default function RouteDetail() {
       {full ? (
         <View style={[s.top, { top: insets.top + space.s }]} pointerEvents="box-none">
           <View style={s.round}>
-            <IconButton icon="minimize" label="Back to details" onPress={() => setFull(false)} />
+            <IconButton icon="minimize" label={t('Back to details')} onPress={() => setFull(false)} />
           </View>
         </View>
       ) : null}
@@ -172,11 +173,11 @@ export default function RouteDetail() {
       <View style={[s.footer, { paddingBottom: insets.bottom + space.m }, full && s.hidden]}>
         {active ? (
           <>
-            <Button label="Ride now" icon="navigation" size="large" onPress={() => router.navigate('/')} />
-            <Button label="Stop following" variant="secondary" icon="close" onPress={() => setActiveId(null)} />
+            <Button label={t('Ride now')} icon="navigation" size="large" onPress={() => router.navigate('/')} />
+            <Button label={t('Stop following')} variant="secondary" icon="close" onPress={() => setActiveId(null)} />
           </>
         ) : (
-          <Button label="Follow this route" icon="navigation" size="large" onPress={onRide} />
+          <Button label={t('Follow this route')} icon="navigation" size="large" onPress={onRide} />
         )}
       </View>
     </View>

@@ -8,14 +8,15 @@ import { rideNumbers } from '../metrics/rideNumbers';
 import { rideKcal } from '../metrics/stats';
 import { getWeightKg } from '../settings/store';
 import { buildFit } from './build';
+import { t } from '../i18n';
 
 /** The ride as a FIT file, with the same totals the summary screen shows. */
 export function rideFit(rideId: number): { name: string; bytes: Uint8Array } {
   const ride = getRide(rideId);
-  if (!ride) throw new Error('Ride not found');
+  if (!ride) throw new Error(t('Ride not found'));
   const segs = getSegmentsWithPoints(rideId);
   const tracks = segs.map((s) => s.points);
-  if (!tracks.some((s) => s.length >= 2)) throw new Error('This ride has no GPS track to export.');
+  if (!tracks.some((s) => s.length >= 2)) throw new Error(t('This ride has no GPS track to export.'));
   const climb = elevationOf(tracks, 'gps')?.summary;
   const kg = getWeightKg();
   const bytes = buildFit(
@@ -42,5 +43,5 @@ export async function shareRideFit(rideId: number) {
   if (file.exists) file.delete();
   file.create();
   file.write(bytes);
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Share ride FIT' });
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: t('Share ride FIT') });
 }

@@ -5,9 +5,10 @@ import { useFocusEffect } from 'expo-router';
 import { db } from '../db/database';
 import { getSegmentsWithPoints, listSavedRides } from '../db/rides';
 import { computeProgress, footprint, type Progress, type RideFootprint } from './engine';
+import { t, type TextKey } from '../i18n';
 
 export type SpotCategory = 'scenic' | 'rest_stop' | 'landmark' | 'hidden_gem' | 'cafe_food' | 'other';
-export const CATEGORIES: { id: SpotCategory; label: string }[] = [
+export const CATEGORIES: { id: SpotCategory; label: TextKey }[] = [
   { id: 'scenic', label: 'Scenic' },
   { id: 'rest_stop', label: 'Rest stop' },
   { id: 'cafe_food', label: 'Food & drink' },
@@ -38,7 +39,7 @@ export function getSpot(id: number): Spot | null {
 export function addSpot(lat: number, lon: number, rideId: number | null): number {
   const n = (db.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM spot')?.n ?? 0) + 1;
   const res = db.runSync('INSERT INTO spot (name, category, lat, lon, created_at, ride_id) VALUES (?, ?, ?, ?, ?, ?)', [
-    `Spot ${n}`,
+    t('Spot {n}', { n }),
     'other',
     lat,
     lon,
@@ -48,7 +49,7 @@ export function addSpot(lat: number, lon: number, rideId: number | null): number
   return Number(res.lastInsertRowId);
 }
 export function updateSpot(id: number, name: string, category: SpotCategory) {
-  db.runSync('UPDATE spot SET name = ?, category = ? WHERE id = ?', [name.trim() || 'Spot', category, id]);
+  db.runSync('UPDATE spot SET name = ?, category = ? WHERE id = ?', [name.trim() || t('Spot'), category, id]);
 }
 export function deleteSpot(id: number) {
   db.runSync('DELETE FROM spot WHERE id = ?', [id]);

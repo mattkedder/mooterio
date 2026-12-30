@@ -20,11 +20,12 @@ import { Button, Icon, IconButton } from "../../ui/components";
 import { distanceUnit, distanceValue } from "../../ui/format";
 import { colors, space, themed } from "../../ui/theme";
 import { showDialog } from "../../ui/Dialog";
+import { dateLocale, t, type TextKey } from '../../i18n';
 
 const PROFILES: {
   id: BikeProfile;
   icon: "speed" | "directions-bike";
-  label: string;
+  label: TextKey;
 }[] = [
   { id: "fastbike", icon: "speed", label: "Road" },
   { id: "trekking", icon: "directions-bike", label: "Mixed" },
@@ -85,7 +86,7 @@ export default function PlanRoute() {
       );
     } catch (e) {
       showDialog(
-        "Could not plan route",
+        t('Could not plan route'),
         e instanceof Error ? e.message : String(e),
       );
     } finally {
@@ -107,7 +108,7 @@ export default function PlanRoute() {
   const onSave = () => {
     if (!route) return;
     const id = saveRoute(
-      `Route ${new Date().toLocaleDateString()}`,
+      t('Route {date}', { date: new Date().toLocaleDateString(dateLocale()) }),
       "planned",
       route.points,
     );
@@ -124,7 +125,7 @@ export default function PlanRoute() {
         touchRotate={false}
         touchPitch={false}
         onLongPress={(e) => onLongPress(e.nativeEvent.lngLat)}
-        accessibilityLabel="Map. Press and hold to choose a destination"
+        accessibilityLabel={t('Map. Press and hold to choose a destination')}
       >
         <Camera trackUserLocation={dest ? undefined : "default"} zoom={14} />
         <NativeUserLocation />
@@ -160,7 +161,7 @@ export default function PlanRoute() {
           <View style={s.round}>
             <IconButton
               icon="arrow-back"
-              label="Back"
+              label={t('Back')}
               onPress={() => router.back()}
             />
           </View>
@@ -170,7 +171,7 @@ export default function PlanRoute() {
                 key={p.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: profile === p.id }}
-                accessibilityLabel={`${p.label} bike routing`}
+                accessibilityLabel={t('{kind} bike routing', { kind: t(p.label) })}
                 onPress={() => onProfile(p.id)}
                 style={[s.chip, profile === p.id && s.chipOn]}
               >
@@ -185,7 +186,7 @@ export default function PlanRoute() {
                     profile === p.id && { color: colors.onFill },
                   ]}
                 >
-                  {p.label}
+                  {t(p.label)}
                 </Text>
               </Pressable>
             ))}
@@ -209,7 +210,7 @@ export default function PlanRoute() {
                 </Text>
               </View>
               <Button
-                label="Save route"
+                label={t('Save route')}
                 icon="check"
                 size="large"
                 onPress={onSave}
@@ -218,7 +219,7 @@ export default function PlanRoute() {
           ) : (
             <View style={[s.card, s.hint, dock]}>
               <Icon name="map-pin" color={colors.primary} />
-              <Text style={s.hintText}>Hold the map to set a destination</Text>
+              <Text style={s.hintText}>{t('Hold the map to set a destination')}</Text>
             </View>
           )}
         </View>

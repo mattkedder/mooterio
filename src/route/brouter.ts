@@ -1,4 +1,5 @@
 import type { LatLon } from './route';
+import { t } from '../i18n';
 
 /**
  * Bike routing from the free public BRouter server (brouter.de, OpenStreetMap data).
@@ -17,19 +18,19 @@ export async function planRoute(from: LatLon, to: LatLon, profile: BikeProfile):
   try {
     res = await fetch(url, { signal: ctrl.signal });
   } catch {
-    throw new Error('No connection to the route planner. Check your internet and try again.');
+    throw new Error(t('No connection to the route planner. Check your internet and try again.'));
   } finally {
     clearTimeout(timer);
   }
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(/not mapped|no track|target island|from-position/i.test(text) ? 'No bike route found near this point.' : `Route planner error (${res.status}).`);
+    throw new Error(/not mapped|no track|target island|from-position/i.test(text) ? t('No bike route found near this point.') : t('Route planner error ({status}).', { status: res.status }));
   }
   const data = JSON.parse(text) as {
     features: { properties: Record<string, unknown>; geometry: { coordinates: number[][] } }[];
   };
   const f = data.features?.[0];
-  if (!f || f.geometry.coordinates.length < 2) throw new Error('No bike route found.');
+  if (!f || f.geometry.coordinates.length < 2) throw new Error(t('No bike route found.'));
   return {
     points: f.geometry.coordinates.map(([lon, lat, ele]) => (Number.isFinite(ele) ? { lat, lon, ele } : { lat, lon })),
     lengthM: Number(f.properties['track-length']) || 0,

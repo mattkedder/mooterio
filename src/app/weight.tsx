@@ -6,6 +6,7 @@ import { BodyFields, fieldOk, parseHeight, parseWeight } from '../plan/BodyField
 import { getHeightCm, getWeightKg, saveHeightCm, saveWeightKg } from '../settings/store';
 import { Body, Button, IconButton, Title } from '../ui/components';
 import { colors, space, themed } from '../ui/theme';
+import { t } from '../i18n';
 
 /** Height and weight. Both optional; an emptied box removes that number. */
 export default function Weight() {
@@ -26,13 +27,13 @@ export default function Weight() {
   return (
     <SafeAreaView style={s.root}>
       <View style={s.top}>
-        <IconButton icon="close" label="Close" onPress={() => router.back()} />
+        <IconButton icon="close" label={t('Close')} onPress={() => router.back()} />
       </View>
       <View style={s.body}>
-        <Title>Your body</Title>
-        <Body>Used to estimate calories and your body mass index. Stays on this phone.</Body>
+        <Title>{t('Your body')}</Title>
+        <Body>{t('Used to estimate calories and your body mass index. Stays on this phone.')}</Body>
         <BodyFields height={height} weight={weight} onHeight={setHeight} onWeight={setWeight} onSubmit={save} />
-        <Button label="Save" icon="check" size="large" onPress={save} disabled={!valid} />
+        <Button label={t('Save')} icon="check" size="large" onPress={save} disabled={!valid} />
       </View>
     </SafeAreaView>
   );

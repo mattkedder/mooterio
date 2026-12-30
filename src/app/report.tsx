@@ -6,6 +6,7 @@ import { currentReport } from '../report/lastRun';
 import { Body, Button, Card, Title } from '../ui/components';
 import { showDialog } from '../ui/Dialog';
 import { colors, space, themed } from '../ui/theme';
+import { t } from '../i18n';
 
 /** Shows exactly what a problem report contains; the user sends it themselves. */
 export default function ReportScreen() {
@@ -14,10 +15,9 @@ export default function ReportScreen() {
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={s.scroll}>
-        <Title>Report a problem</Title>
+        <Title>{t('Report a problem')}</Title>
         <Body>
-          Share this text with @dangkwe on Threads, and add what you were doing. It has no rides or locations, and nothing is
-          sent until you share it.
+          {t('Share this text with @dangkwe on Threads, and add what you were doing. It has no rides or locations, and nothing is sent until you share it.')}
         </Body>
         <Card>
           <Text style={s.report} selectable>
@@ -27,12 +27,12 @@ export default function ReportScreen() {
       </ScrollView>
       <View style={s.footer}>
         <Button
-          label="Share report"
+          label={t('Share report')}
           icon="share"
           size="large"
-          onPress={() => Share.share({ message: report }).catch((e) => showDialog('Could not share the report', String(e)))}
+          onPress={() => Share.share({ message: report }).catch((e) => showDialog(t('Could not share the report'), String(e)))}
         />
-        <Button label="Close" variant="secondary" onPress={() => router.back()} />
+        <Button label={t('Close')} variant="secondary" onPress={() => router.back()} />
       </View>
     </SafeAreaView>
   );

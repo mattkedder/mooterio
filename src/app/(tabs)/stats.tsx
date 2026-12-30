@@ -13,12 +13,12 @@ import { Icon, ListGroup, ListItem, SectionLabel, Stat, Title } from '../../ui/c
 import { distanceUnit, distanceValue, duration, rideDate, speedUnit, speedValue, elevationUnit, elevationValue } from '../../ui/format';
 import { SampleRideCard } from '../../sample/SampleRideCard';
 import { colors, radius, space, themed } from '../../ui/theme';
+import { dateLocale, getLang, t, tr } from '../../i18n';
 
 type Mode = 'week' | 'weeks';
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const kcalText = (kcal: number) => `${Math.round(kcal).toLocaleString()} kcal`;
+const kcalText = (kcal: number) => `${Math.round(kcal).toLocaleString('en-US')} kcal`;
 
 export default function Stats() {
   const s = useS();
@@ -55,20 +55,23 @@ export default function Stats() {
           ? `${elevationValue(v, units)} ${elevationUnit(units)}`
           : `${speedValue(v, units)} ${speedUnit(units)}`;
 
+  const lang = getLang();
   const bars: ChartBar[] = useMemo(() => {
     if (mode === 'week') {
       return dailyBars(nums, now).map((b, i) => ({
-        label: DAY_LABELS[i],
-        a11y: DAY_NAMES[i],
+        label: tr(DAY_NAMES[i])[0],
+        a11y: tr(DAY_NAMES[i]),
         value: b.distanceM,
         current: b.current,
       }));
     }
     return weeklyBars(nums, now, 8).map((b) => {
-      const date = new Date(b.from).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-      return { label: b.current ? 'Now' : date, a11y: `Week of ${date}`, value: b.distanceM, current: b.current };
+      const date = new Date(b.from).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
+      return { label: b.current ? t('Now') : date, a11y: t('Week of {date}', { date }), value: b.distanceM, current: b.current };
     });
-  }, [mode, nums, now]);
+    // The labels are texts: made again when the language changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, nums, now, lang]);
 
   const currentIndex = bars.findIndex((b) => b.current);
   const sel = selected ?? currentIndex;
@@ -84,12 +87,12 @@ export default function Stats() {
 
   const header = (
     <View style={s.dash}>
-      <Title>Stats</Title>
+      <Title>{t('Stats')}</Title>
 
       {/* This week + chart */}
       <View style={s.card}>
         <View style={s.cardTop}>
-          <Text style={s.cardLabel}>This week</Text>
+          <Text style={s.cardLabel}>{t('This week')}</Text>
           <View style={s.toggle} accessibilityRole="tablist">
             {(['week', 'weeks'] as Mode[]).map((m) => (
               <Pressable
@@ -102,7 +105,7 @@ export default function Stats() {
                 accessibilityState={{ selected: mode === m }}
                 style={[s.toggleItem, mode === m && s.toggleOn]}
               >
-                <Text style={[s.toggleText, mode === m && { color: colors.onFill }]}>{m === 'week' ? '7 days' : '8 weeks'}</Text>
+                <Text style={[s.toggleText, mode === m && { color: colors.onFill }]}>{m === 'week' ? t('7 days') : t('8 weeks')}</Text>
               </Pressable>
             ))}
           </View>
@@ -114,7 +117,7 @@ export default function Stats() {
             <Text style={s.bigUnit}> {distanceUnit(units)}</Text>
           </Text>
           {change !== null ? (
-            <View style={s.change} accessible accessibilityLabel={`${change}% versus last week`}>
+            <View style={s.change} accessible accessibilityLabel={t('{pct}% versus last week', { pct: change })}>
               <Icon
                 name={change >= 0 ? 'trending-up' : 'trending-down'}
                 size={18}
@@ -134,17 +137,17 @@ export default function Stats() {
       <GoalCard goal={goal} streak={cons.streak} units={units} onChange={setGoal} />
 
       {/* Consistency */}
-      <SectionLabel>Consistency</SectionLabel>
+      <SectionLabel>{t('Consistency')}</SectionLabel>
       <View style={s.card}>
         <View style={s.statRow}>
-          <Stat label="Streak" value={String(cons.streak)} unit={cons.streak === 1 ? 'week' : 'weeks'} />
-          <Stat label="Best streak" value={String(cons.bestStreak)} unit={cons.bestStreak === 1 ? 'week' : 'weeks'} />
-          <Stat label="Last 8 weeks" value={`${cons.activeWeeks}/8`} unit="active" />
+          <Stat label={t('Streak')} value={String(cons.streak)} unit={cons.streak === 1 ? t('week') : t('weeks')} />
+          <Stat label={t('Best streak')} value={String(cons.bestStreak)} unit={cons.bestStreak === 1 ? t('week') : t('weeks')} />
+          <Stat label={t('Last 8 weeks')} value={`${cons.activeWeeks}/8`} unit={t('active')} />
         </View>
       </View>
 
       {/* Personal records */}
-      <SectionLabel>Personal records</SectionLabel>
+      <SectionLabel>{t('Personal records')}</SectionLabel>
       <ListGroup>
         {(['distance', 'time', 'climb', 'speed'] as RecordKind[]).map((k) => {
           const b = recs[k];
@@ -152,7 +155,7 @@ export default function Stats() {
             <ListItem
               key={k}
               icon="trophy"
-              label={RECORD_LABEL[k]}
+              label={tr(RECORD_LABEL[k])}
               value={b ? recordValue(k, b.value) : '—'}
               onPress={b ? () => router.push(`/summary/${b.rideId}`) : undefined}
             />
@@ -161,36 +164,36 @@ export default function Stats() {
       </ListGroup>
 
       {/* Health */}
-      <SectionLabel>Health · this week</SectionLabel>
+      <SectionLabel>{t('Health · this week')}</SectionLabel>
       <ListGroup>
         <ListItem
           icon="local-fire-department"
-          label="Calories"
-          value={week.current.kcal !== null ? `≈ ${kcalText(week.current.kcal)}` : 'Set weight'}
+          label={t('Calories')}
+          value={week.current.kcal !== null ? `≈ ${kcalText(week.current.kcal)}` : t('Set weight')}
           valueTone={week.current.kcal === null ? 'good' : undefined}
           onPress={week.current.kcal === null ? () => router.push('/weight') : undefined}
         />
-        <ListItem icon="timer" label="Active time" value={duration(week.current.movingMs)} />
-        <ListItem icon="directions-bike" label="Rides" value={String(week.current.rides)} />
-        <ListItem icon="speed" label="Avg speed" value={`${speedValue(avgSpeed, units)} ${speedUnit(units)}`} />
+        <ListItem icon="timer" label={t('Active time')} value={duration(week.current.movingMs)} />
+        <ListItem icon="directions-bike" label={t('Rides')} value={String(week.current.rides)} />
+        <ListItem icon="speed" label={t('Avg speed')} value={`${speedValue(avgSpeed, units)} ${speedUnit(units)}`} />
       </ListGroup>
 
       {/* All time */}
-      <SectionLabel>All time</SectionLabel>
+      <SectionLabel>{t('All time')}</SectionLabel>
       <View style={s.card}>
         <View style={s.statRow}>
-          <Stat label="Distance" value={distanceValue(all.distanceM, units)} unit={distanceUnit(units)} />
-          <Stat label="Rides" value={String(all.rides)} />
-          <Stat label="Time" value={duration(all.movingMs)} />
+          <Stat label={t('Distance')} value={distanceValue(all.distanceM, units)} unit={distanceUnit(units)} />
+          <Stat label={t('Rides')} value={String(all.rides)} />
+          <Stat label={t('Time')} value={duration(all.movingMs)} />
         </View>
         <View style={s.statRow}>
-          <Stat label="Longest" value={distanceValue(all.longestM, units)} unit={distanceUnit(units)} />
-          <Stat label="Top speed" value={speedValue(all.maxSpeedMps || null, units)} unit={speedUnit(units)} />
-          <Stat label="Calories" value={all.kcal !== null ? Math.round(all.kcal).toLocaleString() : '—'} unit="kcal" />
+          <Stat label={t('Longest')} value={distanceValue(all.longestM, units)} unit={distanceUnit(units)} />
+          <Stat label={t('Top speed')} value={speedValue(all.maxSpeedMps || null, units)} unit={speedUnit(units)} />
+          <Stat label={t('Calories')} value={all.kcal !== null ? Math.round(all.kcal).toLocaleString('en-US') : '—'} unit="kcal" />
         </View>
       </View>
 
-      <SectionLabel>Rides</SectionLabel>
+      <SectionLabel>{t('Rides')}</SectionLabel>
     </View>
   );
 
@@ -199,11 +202,11 @@ export default function Stats() {
       {rides.length === 0 ? (
         <View style={s.emptyWrap}>
           <View style={s.dash}>
-            <Title>Stats</Title>
+            <Title>{t('Stats')}</Title>
           </View>
           <View style={s.empty}>
             <Icon name="directions-bike" size={48} color={colors.text2} />
-            <Text style={s.emptyTitle}>No rides yet</Text>
+            <Text style={s.emptyTitle}>{t('No rides yet')}</Text>
             <SampleRideCard units={units} />
           </View>
         </View>

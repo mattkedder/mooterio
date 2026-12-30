@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import { Appearance } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
+import { getLang, type Lang } from '../i18n';
+import type { LangPref } from '../i18n/pref';
 
 /** Design tokens (PLAN.md §4). Dark is the default; light is high-contrast for sunlight and dim screens. */
 export const darkPalette = {
@@ -101,6 +103,10 @@ export type ThemeState = {
   version: number;
   pref: ThemePref;
   setPref: (p: ThemePref) => void;
+  /** The language travels with the theme: every screen already follows this context, so texts switch at once. */
+  lang: Lang;
+  langPref: LangPref;
+  setLangPref: (p: LangPref) => void;
 };
 
 export const ThemeContext = createContext<ThemeState>({
@@ -108,6 +114,9 @@ export const ThemeContext = createContext<ThemeState>({
   version,
   pref: getThemePref(),
   setPref: () => {},
+  lang: getLang(),
+  langPref: 'auto',
+  setLangPref: () => {},
 });
 
 export function useTheme(): ThemeState {

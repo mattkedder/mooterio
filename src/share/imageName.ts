@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /** "mooterio - Morning ride.png": the ride's title, minus characters Android does not allow in file names. */
 export function imageFileName(title: string): string {
   const name = title
@@ -5,7 +6,7 @@ export function imageFileName(title: string): string {
     .replace(/\s+/g, ' ')
     .replace(/[. ]+$/, '')
     .trim();
-  return `mooterio - ${name || 'Ride'}.png`;
+  return `mooterio - ${name || t('Ride')}.png`;
 }
 
 /**

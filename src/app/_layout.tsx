@@ -3,8 +3,9 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { applyLangPref, getLangPref, phoneLocale, saveLangPref, type LangPref } from '../i18n/pref';
 import '../db/database';
 import { identifyMapRequests } from '../map/mapStyle';
 import { askForPlan } from '../plan/store';
@@ -21,6 +22,7 @@ import {
   type ThemePref,
   type ThemeState,
 } from '../ui/theme';
+import { t } from '../i18n';
 
 // Demo build only: fill the app with sample rides for screenshots.
 if (process.env.EXPO_PUBLIC_DEMO === '1') {
@@ -42,13 +44,13 @@ function askAboutCrash() {
   if (asked || !(lastRun.crashed || lastRun.mapTurnedOff)) return;
   asked = true;
   showDialog(
-    'Mooterio closed unexpectedly',
+    t('Mooterio closed unexpectedly'),
     lastRun.mapTurnedOff
-      ? 'The map may be the cause, so it is off for now. Rides still record. You can turn it back on in Settings.'
-      : 'Sorry about that. Your recorded rides are safe. A short report helps to fix it.',
+      ? t('The map may be the cause, so it is off for now. Rides still record. You can turn it back on in Settings.')
+      : t('Sorry about that. Your recorded rides are safe. A short report helps to fix it.'),
     [
-      { text: 'Report problem', onPress: () => router.push('/report') },
-      { text: 'Not now', style: 'cancel' },
+      { text: t('Report problem'), onPress: () => router.push('/report') },
+      { text: t('Not now'), style: 'cancel' },
     ]
   );
 }
@@ -77,12 +79,23 @@ export default function RootLayout() {
     saveThemePref(p);
     setPrefState(p);
   }, []);
+  // Language: chosen in Settings, otherwise the phone's (which can change while the app is in the background).
+  const [langPref, setLangPrefState] = useState<LangPref>(getLangPref);
+  const [phone, setPhone] = useState(phoneLocale);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setPhone(phoneLocale()));
+    return () => sub.remove();
+  }, []);
+  const setLangPref = useCallback((p: LangPref) => {
+    saveLangPref(p);
+    setLangPrefState(p);
+  }, []);
   const theme = useMemo<ThemeState>(() => {
     const name = resolveTheme(pref);
     // `scheme` only matters for 'auto'; resolveTheme reads it from Appearance.
     void scheme;
-    return { name, version: applyTheme(name), pref, setPref };
-  }, [pref, scheme, setPref]);
+    return { name, version: applyTheme(name), pref, setPref, lang: applyLangPref(langPref, phone), langPref, setLangPref };
+  }, [pref, scheme, setPref, langPref, phone, setLangPref]);
 
   return (
     <ThemeContext.Provider value={theme}>
