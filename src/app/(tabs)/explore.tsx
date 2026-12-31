@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BADGES, JOURNEY, TIERS, XP } from '../../explore/engine';
+import { BADGES, JOURNEY, TIERS } from '../../explore/engine';
 import { CATEGORIES, listSpots, useProgress } from '../../explore/store';
 import { ExploreMap } from '../../map/ExploreMap';
 import { useUnits } from '../../settings/store';
 import { Icon, ListGroup, ListItem } from '../../ui/components';
 import { showDialog } from '../../ui/Dialog';
+import { Muter } from '../../ui/Muter';
 import { distanceUnit, distanceValue } from '../../ui/format';
 import { colors, radius, space, themed } from '../../ui/theme';
 import { t, tr } from '../../i18n';
@@ -39,21 +40,6 @@ export default function Explore() {
   });
   const km = (v: number) => `${distanceValue(v * 1000, units)} ${distanceUnit(units)}`;
 
-  const explainXp = () =>
-    showDialog(
-      t('How XP works'),
-      [
-        `${t('XP rewards exploring, not speed.')}\n`,
-        t('Ride of 1 km or more: +{n}', { n: XP.ride }),
-        t('New square (~500 m): +{n}, max {max} per ride', { n: XP.newTile, max: XP.maxTilesPerRide }),
-        t('New area (~5 km): +{n}', { n: XP.newArea }),
-        t('New region (~50 km): +{n}', { n: XP.newRegion }),
-        t('Max square grows: +{n}', { n: XP.squareStep }),
-        t('Journey stop reached: +{n}', { n: XP.stop }),
-        t('New spot: +{n}', { n: XP.spot }),
-        t('Badge tier: +{n}', { n: XP.tier.join(' / ') }),
-      ].join('\n• ')
-    );
   const explainJourney = () =>
     showDialog(
       t('Lifetime journey'),
@@ -118,21 +104,20 @@ export default function Explore() {
 
           <Pressable
             style={({ pressed }) => [s.level, pressed && s.pressed]}
-            onPress={explainXp}
+            onPress={() => router.push('/levels')}
             accessibilityRole="button"
             accessibilityLabel={t('Level {n}, {name}, {xp} XP', { n: lv.n, name: tr(lv.name), xp: p.xp })}
           >
             <View style={s.row}>
-              <View style={s.levelBadge}>
-                <Text style={s.levelBadgeText}>{lv.n}</Text>
-              </View>
+              <Muter level={lv.n} size={76} />
               <View style={{ flex: 1 }}>
+                <Text style={s.levelNumber}>{t('Level {n}', { n: lv.n })}</Text>
                 <Text style={s.cardTitle}>{tr(lv.name)}</Text>
                 <Text style={s.sub}>
                   {t('{xp} XP · {left} to level {n}', { xp: fmt(p.xp), left: fmt(lv.next - p.xp), n: lv.n + 1 })}
                 </Text>
               </View>
-              <Icon name="info-outline" size={20} color={colors.text2} />
+              <Icon name="chevron-right" size={20} color={colors.text2} />
             </View>
             <View style={s.bar}>
               <View style={[s.barFill, { width: `${Math.min(100, ((p.xp - lv.min) / (lv.next - lv.min)) * 100)}%` }]} />
@@ -250,8 +235,7 @@ const useS = themed(() =>
     pressed: { opacity: 0.7 },
     level: { gap: space.m },
     row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-    levelBadge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' },
-    levelBadgeText: { color: colors.onFill, fontSize: 22, fontWeight: '900' },
+    levelNumber: { color: colors.primary, fontSize: 14, fontWeight: '800' },
     cardTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
     sub: { color: colors.text2, fontSize: 14 },
     bar: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },

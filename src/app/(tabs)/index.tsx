@@ -18,6 +18,7 @@ import { usePlan } from '../../plan/store';
 import { SetGoalCard, YearCard } from '../../plan/YearCard';
 import { levelOf } from '../../explore/engine';
 import { useProgress } from '../../explore/store';
+import { Muter } from '../../ui/Muter';
 import { GoalCard } from '../../ui/GoalCard';
 import { Button, Card, Icon, ListGroup, ListItem, StatusPill, type Tone } from '../../ui/components';
 import { clock, distanceUnit, distanceValue, gpsQuality, sinceText, type GpsQuality } from '../../ui/format';
@@ -299,14 +300,17 @@ export default function Home() {
                 </Text>
               </Pressable>
               <Pressable
-                style={({ pressed }) => [s.quickItem, pressed && s.pressed]}
+                style={({ pressed }) => [s.quickItem, s.quickLevel, pressed && s.pressed]}
                 onPress={() => router.navigate('/explore')}
                 accessibilityRole="button"
               >
+                <Muter level={level.n} size={44} />
+                <View style={{ flex: 1 }}>
                 <Text style={s.quickLabel}>{t('Level {n}', { n: level.n })}</Text>
-                <Text style={s.quickValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                <Text style={s.quickName} numberOfLines={2}>
                   {tr(level.name)}
                 </Text>
+                </View>
               </Pressable>
             </View>
           ) : null}
@@ -378,6 +382,8 @@ const useS = themed(() =>
     quick: { flexDirection: 'row', gap: space.m },
     quickItem: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.l, paddingVertical: space.m, paddingHorizontal: space.l },
     pressed: { opacity: 0.7 },
+    quickName: { color: colors.text, fontSize: 16, lineHeight: 20, fontWeight: '800' },
+    quickLevel: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.m },
     quickLabel: { color: colors.text2, fontSize: 14 },
     quickValue: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 2 },
     scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },

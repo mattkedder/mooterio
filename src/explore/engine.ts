@@ -112,7 +112,7 @@ export const SPOT_DUPLICATE_M = 100;
 
 /** Level n starts at 25·n·(n−1) XP: 0, 50, 150, 300, 500, 750… and never ends. */
 export const levelMin = (n: number) => 25 * n * (n - 1);
-const LEVEL_NAMES: [number, string][] = [
+export const LEVEL_NAMES: [number, string][] = [
   [1, 'Rookie Explorer'],
   [2, 'Local Explorer'],
   [3, 'Route Hunter'],
@@ -159,6 +159,8 @@ export type Gain = {
   square: number | null; // new max square size, when it grew
   stops: string[]; // journey stops reached
   badges: BadgeGain[];
+  /** The level reached with this ride (spots saved after it included), when it went up. */
+  level: number | null;
 };
 
 export type Progress = {
@@ -195,6 +197,7 @@ export function computeProgress(rides: RideFootprint[], spots: SpotLite[]): Prog
   const bySpot: Record<number, Gain> = {};
   let square: MaxSquare = { size: 0, y: 0, x: 0 };
   let xp = 0;
+  let lastRide: Gain | null = null;
   let rideCount = 0;
   let early = 0;
   let km = 0;
@@ -217,7 +220,7 @@ export function computeProgress(rides: RideFootprint[], spots: SpotLite[]): Prog
   });
 
   for (const ev of events) {
-    const gain: Gain = { xp: 0, newTiles: 0, newAreas: 0, newRegions: 0, square: null, stops: [], badges: [] };
+    const gain: Gain = { xp: 0, newTiles: 0, newAreas: 0, newRegions: 0, square: null, stops: [], badges: [], level: null };
     if (ev.ride) {
       const r = ev.ride;
       if (r.distanceM >= MIN_RIDE_M) {
@@ -258,6 +261,7 @@ export function computeProgress(rides: RideFootprint[], spots: SpotLite[]): Prog
         }
       }
       byRide[r.rideId] = gain;
+      lastRide = gain;
     } else if (ev.spot) {
       const s = ev.spot;
       if (!counted.some((c) => distanceKm(c, s) * 1000 < SPOT_DUPLICATE_M)) {
@@ -277,7 +281,13 @@ export function computeProgress(rides: RideFootprint[], spots: SpotLite[]): Prog
       }
       tiers.set(b.code, now);
     }
+    const levelBefore = levelOf(xp).n;
     xp += gain.xp;
+    const levelNow = levelOf(xp).n;
+    if (levelNow > levelBefore) {
+      gain.level = levelNow;
+      if (lastRide) lastRide.level = levelNow;
+    }
   }
 
   const st = stats();

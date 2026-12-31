@@ -119,6 +119,7 @@ export default function RootLayout() {
           <Stack.Screen name="share/[id]" />
           <Stack.Screen name="spot/[id]" />
           <Stack.Screen name="squares" />
+          <Stack.Screen name="levels" />
           <Stack.Screen name="report" options={{ presentation: 'modal' }} />
         </Stack>
         <DialogHost />

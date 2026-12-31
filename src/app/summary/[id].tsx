@@ -5,7 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { defaultTitle, isDefaultTitle, deleteRide, getRide, listSavedRides, renameRide } from '../../db/rides';
 import * as WebBrowser from 'expo-web-browser';
 import { saveFitToFolder, uploadViaWebsite } from '../../connect/upload';
-import { BADGES, TIERS } from '../../explore/engine';
+import { BADGES, LEVEL_NAMES, levelMin, levelOf, TIERS } from '../../explore/engine';
 import { loadProgress } from '../../explore/store';
 import { counts, RECORD_LABEL, records } from '../../metrics/progress';
 import { rideNumbers } from '../../metrics/rideNumbers';
@@ -27,6 +27,7 @@ import { Body, Button, Icon, IconButton, ListGroup, ListItem, Stat } from '../..
 import { distanceUnit, distanceValue, duration, elevationUnit, elevationValue, rideDate, shortDate, speedUnit, speedValue } from '../../ui/format';
 import { colors, space, themed } from '../../ui/theme';
 import { showDialog } from '../../ui/Dialog';
+import { Muter } from '../../ui/Muter';
 import { t, tr } from '../../i18n';
 
 /** How far the sheet overlaps the bottom of the map. */
@@ -243,6 +244,20 @@ export default function Summary() {
             </View>
           </View>
 
+          {gain?.level ? (
+            <Pressable style={({ pressed }) => [s.soft, pressed && { opacity: 0.7 }]} onPress={() => router.push('/levels')} accessibilityRole="button">
+              <Muter level={gain.level} size={88} bounce />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={s.softTitle}>{t('Level up!')}</Text>
+                <Text style={s.levelName}>
+                  {t('Level {n}', { n: gain.level })} · {tr(levelOf(levelMin(gain.level)).name)}
+                </Text>
+                {LEVEL_NAMES.some(([from]) => from === gain.level) ? <Text style={s.xpLine}>{t('Si Muter has new gear')}</Text> : null}
+              </View>
+              <Icon name="chevron-right" color={colors.text2} />
+            </Pressable>
+          ) : null}
+
           <Text style={s.distance} accessibilityLabel={`${distanceValue(ride.distanceM, units)} ${distanceUnit(units)}`}>
             {distanceValue(ride.distanceM, units)}
             <Text style={s.distanceUnit}> {distanceUnit(units)}</Text>
@@ -402,6 +417,7 @@ const useS = themed(() =>
     },
     softIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' },
     softTitle: { color: colors.onSoft, fontSize: 17, fontWeight: '900' },
+    levelName: { color: colors.text, fontSize: 17, fontWeight: '800' },
     xpValue: { color: colors.onSoft, fontSize: 28, fontWeight: '900', fontStyle: 'italic' },
     xpLine: { color: colors.text, fontSize: 15, fontWeight: '600' },
     xpBadge: { color: colors.onSoft, fontWeight: '800' },
